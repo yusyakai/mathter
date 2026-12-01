@@ -15,6 +15,12 @@ describe("AIの下書き", () => {
     expect(made.associations.map((a) => a.title)).toEqual(p.associations.map((a) => a.title));
     expect(made.combinations.map((c) => c.graph)).toEqual(p.combinations.map((c) => c.graph));
     expect(made.associations.map((a) => a.graph)).toEqual(p.associations.map((a) => a.graph));
+    // 着眼点の番号は振り直されるので、着眼点の文字でくらべる
+    const byText = (q: typeof p) =>
+      q.associations.map((a) =>
+        a.rejectedBy?.map((r) => [q.segments.find((x) => x.fragmentId === r.fragmentId)?.text, r.reason]),
+      );
+    expect(byText(made)).toEqual(byText(p));
     expect(made.skeleton.length).toBe(p.skeleton.length);
     expect(made.solution.length).toBe(p.solution.length);
   });

@@ -19,7 +19,7 @@ import {
   saveCustomPattern,
   useCustomPatterns,
 } from "../library";
-import { sourcesOf } from "../thoughts";
+import { MAX_ASSOCIATIONS, sourcesOf } from "../thoughts";
 import type { Problem } from "../types";
 import { GraphEditor } from "./GraphEditor";
 import { downloadProblem } from "./MyProblems";
@@ -192,7 +192,8 @@ export function Editor({ problem }: { problem: Problem }) {
 
       <Step number={3} title="着眼点ごとの連想">
         <p className="guide">
-          上から順に「見る順番」になります。それぞれの着眼点に、連想を1〜3つ入れます。連想は、そのまま解答ボードに置けるように、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
+          上から順に「見る順番」になります。それぞれの着眼点に、生徒が思い浮かべそうな連想を入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
+          思い浮かびやすいけれど実は使わない連想には、「消える着眼点」を付けます。生徒がその着眼点を見つけると、シャボン玉がはじけて理由が出ます（例：「最小値」→「微分」は、「2次関数」を見つけると消える）。
         </p>
         {draft.marks.length === 0 && <p className="guide">まだ着眼点がありません。2 で作ってください。</p>}
         {draft.marks.map((m, i) => {
@@ -310,11 +311,62 @@ export function Editor({ problem }: { problem: Problem }) {
                       onChange={(detail) => set({ detail })}
                     />
                     <GraphEditor value={a.graph} onChange={(graph) => set({ graph })} />
+                    <div className="reject-editor">
+                      {(a.rejectedBy ?? []).map((r, ri) => {
+                        const setRejection = (patch: Partial<typeof r>) =>
+                          set({
+                            rejectedBy: (a.rejectedBy ?? []).map((x, xi) => (xi === ri ? { ...x, ...patch } : x)),
+                          });
+                        return (
+                          <div key={ri} className="pair">
+                            <label className="field">
+                              <span className="field-label">この着眼点を見つけたら、はじけて消える</span>
+                              <select
+                                value={r.fragmentId}
+                                onChange={(e) => setRejection({ fragmentId: e.target.value })}
+                              >
+                                <option value="">選んでください</option>
+                                {draft.marks
+                                  .filter((x) => x.id !== m.id)
+                                  .map((x) => (
+                                    <option key={x.id} value={x.id}>
+                                      {label(markText(x.id), 24)}
+                                    </option>
+                                  ))}
+                              </select>
+                            </label>
+                            <TextField
+                              label="消える理由（はじけたあとに出る）"
+                              value={r.reason}
+                              placeholder="例：2次関数なら、微分しなくても平方完成で頂点が分かる。"
+                              onChange={(reason) => setRejection({ reason })}
+                            />
+                            <RowButtons
+                              onDelete={() => {
+                                const rest = (a.rejectedBy ?? []).filter((_, xi) => xi !== ri);
+                                set({ rejectedBy: rest.length > 0 ? rest : undefined });
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                      {draft.marks.length > 1 && (
+                        <button
+                          type="button"
+                          className="add-button"
+                          onClick={() =>
+                            set({ rejectedBy: [...(a.rejectedBy ?? []), { fragmentId: "", reason: "" }] })
+                          }
+                        >
+                          ＋ 消える着眼点を付ける
+                        </button>
+                      )}
+                    </div>
                     <RowButtons onDelete={() => update((d) => removeThought(d, a.id))} />
                   </div>
                 );
               })}
-              {mine.length < 3 && (
+              {mine.length < MAX_ASSOCIATIONS && (
                 <button
                   type="button"
                   className="add-button"

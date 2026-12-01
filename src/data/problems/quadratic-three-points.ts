@@ -65,6 +65,30 @@ export const threePoints: Problem = {
       "patternId": "y-intercept",
       "title": "$c$ がすぐ分かる",
       "detail": "$x=0$ の点 $(0,\\,1)$ を代入すると $c=1$。先に使うと、残りは $a,\\,b$ の連立方程式になる。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f3",
+      "title": "$y=a(x-p)^2+q$ とおく",
+      "detail": "頂点が分かっているときの形。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "頂点が分からないので使いにくい。3点を通るなら一般形でおく。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f1",
+      "title": "三角形の面積",
+      "detail": "3点を結ぶと三角形ができる。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "3点で図形を作るのではなく、グラフがその点を通るということ。"
+        }
+      ]
     }
   ],
   "combinations": [

@@ -2,6 +2,7 @@ import { useDraggable } from "@dnd-kit/core";
 import type { MouseEventHandler, ReactNode, TouchEventHandler } from "react";
 import type { Problem } from "../types";
 import type { DragData } from "./dnd";
+import { fragmentHue } from "./hues";
 import { Words } from "./Words";
 
 interface Props {
@@ -52,6 +53,7 @@ export function ProblemText({
           revealed,
           active: id === active,
           highlighted: highlighted.includes(id),
+          hue: fragmentHue(problem, id),
           priority: showOrder ? problem.fragments.find((f) => f.id === id)?.priority : undefined,
           onSelect,
           preview,
@@ -78,6 +80,7 @@ interface ViewProps {
   revealed: boolean;
   active: boolean;
   highlighted: boolean;
+  hue: number;
   priority: number | undefined;
   onSelect: (fragmentId: string) => void;
   /** 見え方を確かめるだけの表示（タップできない） */
@@ -97,6 +100,7 @@ function FragmentView({
   revealed,
   active,
   highlighted,
+  hue,
   priority,
   onSelect,
   preview,
@@ -110,7 +114,7 @@ function FragmentView({
   );
   if (preview) {
     return (
-      <span data-fragment={id} className={revealed ? "fragment is-found" : "fragment"}>
+      <span data-fragment={id} className={revealed ? `fragment is-found hue-${hue}` : "fragment"}>
         {mark}
         {children}
       </span>
@@ -124,7 +128,7 @@ function FragmentView({
       data-fragment={id}
       className={[
         "fragment",
-        revealed ? "is-found" : "",
+        revealed ? `is-found hue-${hue}` : "",
         active ? "is-active" : "",
         highlighted ? "is-highlighted" : "",
         grab ? "is-draggable" : "",

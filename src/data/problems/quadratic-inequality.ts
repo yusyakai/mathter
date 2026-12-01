@@ -69,6 +69,30 @@ export const inequality: Problem = {
       "patternId": "ineq-sign",
       "title": "$x$ 軸より上",
       "detail": "$>0$ は、グラフが $x$ 軸より上にある部分。$y>0$ となる $x$ の範囲を答える。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f2",
+      "title": "平方完成",
+      "detail": "頂点と軸を調べる方法。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "2次不等式は $x$ 軸との交点が分かれば解ける。因数分解できるので、平方完成はいらない。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f3",
+      "title": "両辺を割る",
+      "detail": "不等式の両辺を同じ数で割る。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f2",
+          "reason": "$x$ を含む式で割ると、正か負か分からず不等号の向きが決まらない。"
+        }
+      ]
     }
   ],
   "combinations": [

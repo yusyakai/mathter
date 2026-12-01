@@ -89,6 +89,42 @@ export const movingDomain: Problem = {
       "patternId": "extreme-candidates",
       "title": "頂点か端点",
       "detail": "最小値の候補は頂点か端点。頂点が使えるかどうかを、まず確かめる。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f3",
+      "title": "微分",
+      "detail": "関数の最大・最小を調べる道具。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "2次関数なので、微分しなくても平方完成で頂点が分かる。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f3",
+      "title": "存在しない",
+      "detail": "最小値がないこともある。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f2",
+          "reason": "$a>0$ で、端を含む区間 $0\\le x\\le a$ なので、最小値は必ずある。"
+        }
+      ]
+    },
+    {
+      "id": "x3",
+      "fragmentId": "f2",
+      "title": "$a$ の値を求める",
+      "detail": "文字の値を方程式で決める。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "求めるのは最小値。$a$ の値は決めず、$a$ で場合分けする。"
+        }
+      ]
     }
   ],
   "combinations": [

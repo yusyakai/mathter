@@ -2,6 +2,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { checkRow, isComplete, type RowResult, type Rows, type Snippet } from "../answer";
 import type { Problem } from "../types";
 import type { DragData, DropZone } from "./dnd";
+import { snippetHueClass } from "./hues";
 import { Rich } from "./Rich";
 
 const rowMessages: Record<RowResult, string> = {
@@ -58,6 +59,7 @@ export function AnswerBoard({
           {rows.map((row, i) => (
             <Row
               key={i}
+              problem={problem}
               index={i}
               row={row}
               count={rows.length}
@@ -101,6 +103,7 @@ export function AnswerBoard({
 }
 
 interface RowProps {
+  problem: Problem;
   index: number;
   row: Snippet[];
   count: number;
@@ -110,7 +113,7 @@ interface RowProps {
   onMoveRow: (index: number, by: number) => void;
 }
 
-function Row({ index, row, count, result, highlighted, onRemove, onMoveRow }: RowProps) {
+function Row({ problem, index, row, count, result, highlighted, onRemove, onMoveRow }: RowProps) {
   const zone: DropZone = { zone: "row", index };
   const { setNodeRef, isOver } = useDroppable({ id: `drop:row:${index}`, data: zone });
   return (
@@ -131,6 +134,7 @@ function Row({ index, row, count, result, highlighted, onRemove, onMoveRow }: Ro
             <Chip
               key={s.id}
               snippet={s}
+              hue={snippetHueClass(problem, s)}
               highlighted={highlighted.includes(s.id)}
               onRemove={() => onRemove(s.id)}
             />
@@ -170,10 +174,12 @@ function Row({ index, row, count, result, highlighted, onRemove, onMoveRow }: Ro
 /** 解答ボードに置いたことば。つかむと別の段へ移せる。ほかのことばの上に落とすと、その前に入る。 */
 function Chip({
   snippet,
+  hue,
   highlighted,
   onRemove,
 }: {
   snippet: Snippet;
+  hue: string;
   highlighted: boolean;
   onRemove: () => void;
 }) {
@@ -195,6 +201,7 @@ function Chip({
       data-snippet={snippet.id}
       className={[
         "snippet",
+        hue,
         drag.isDragging ? "is-dragging" : "",
         isTarget ? "is-target" : "",
         highlighted ? "is-highlighted" : "",

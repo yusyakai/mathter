@@ -87,6 +87,42 @@ export const rangeMinMax: Problem = {
       "patternId": "draw-graph",
       "title": "グラフをかく",
       "detail": "放物線と定義域を図にすると、どこが高く、どこが低いかが見える。軸からの遠さで端点の高さを比べられる。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f4",
+      "title": "微分",
+      "detail": "関数の最大・最小を調べる道具。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "2次関数なら、微分しなくても平方完成で頂点が分かる。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f4",
+      "title": "存在しない",
+      "detail": "最大値・最小値がないこともある。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "定義域 $0\\le x\\le 3$ は端を含んで区切られているので、最大値も最小値も必ずある。"
+        }
+      ]
+    },
+    {
+      "id": "x3",
+      "fragmentId": "f1",
+      "title": "解の公式",
+      "detail": "$ax^2+bx+c=0$ の解を求める公式。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f4",
+          "reason": "方程式を解く問題ではなく、最大値と最小値を求める問題。"
+        }
+      ]
     }
   ],
   "combinations": [

@@ -94,6 +94,66 @@ export const quadraticMin: Problem = {
       "fragmentId": "f4",
       "title": "頂点か端点",
       "detail": "2次関数の最小値の候補は、頂点と定義域の端点しかない。どれが一番低いかを判断すればよい。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f4",
+      "title": "微分",
+      "detail": "関数の最大・最小を調べる道具。増え方・減り方から、どこで一番小さくなるかが分かる。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "2次関数なら、微分しなくても平方完成で頂点が分かる。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f4",
+      "title": "存在しない",
+      "detail": "最小値がないこともある。たとえば端を含まない範囲や、どこまでも下がるグラフ。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "定義域 $0\\le x\\le 2$ は端を含んで区切られているので、最小値は必ずある。"
+        }
+      ]
+    },
+    {
+      "id": "x3",
+      "fragmentId": "f4",
+      "title": "相加平均・相乗平均",
+      "detail": "正の数の和と積の関係から、和の最小値を求める方法。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "和と積の形ではなく2次関数なので、使わない。"
+        }
+      ]
+    },
+    {
+      "id": "x4",
+      "fragmentId": "f1",
+      "title": "解の公式",
+      "detail": "$ax^2+bx+c=0$ の解を求める公式。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f4",
+          "reason": "方程式を解く問題ではなく、最小値を求める問題。"
+        }
+      ]
+    },
+    {
+      "id": "x5",
+      "fragmentId": "f2",
+      "title": "因数分解",
+      "detail": "式を積の形にする。$=0$ の解を求めるときに役立つ。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f4",
+          "reason": "最小値を調べるなら、因数分解より平方完成のほうが役に立つ。"
+        }
+      ]
     }
   ],
   "combinations": [

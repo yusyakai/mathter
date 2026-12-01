@@ -1,5 +1,5 @@
 import { prepare } from "./graph/spec";
-import type { Combination, Problem, Thought } from "./types";
+import type { Association, Combination, Problem, Rejection, Thought } from "./types";
 
 export function allThoughts(problem: Problem): Map<string, Thought> {
   const map = new Map<string, Thought>();
@@ -68,6 +68,17 @@ export function sourcesOf(problem: Problem, id: string): string[] {
   return combo.from.flatMap((f) => [f, ...sourcesOf(problem, f)]);
 }
 
+/** 見つけた着眼点によって、いらないと分かった連想なら、その理由。 */
+export function rejectionOf(
+  association: Pick<Association, "rejectedBy">,
+  found: string[],
+): Rejection | undefined {
+  return association.rejectedBy?.find((r) => found.includes(r.fragmentId));
+}
+
+/** 連想の数の上限（1つの着眼点あたり）。 */
+export const MAX_ASSOCIATIONS = 6;
+
 /** 問題データの参照切れなどを検査する。問題がなければ空配列。 */
 export function validateProblem(problem: Problem): string[] {
   const errors: string[] = [];
@@ -90,10 +101,28 @@ export function validateProblem(problem: Problem): string[] {
   }
   for (const f of fragmentIds) {
     const n = problem.associations.filter((a) => a.fragmentId === f).length;
-    if (n < 1 || n > 3) errors.push(`着眼点 ${f} の連想は1〜3個にする（現在 ${n}）`);
+    if (n < 1 || n > MAX_ASSOCIATIONS) {
+      errors.push(`着眼点 ${f} の連想は1〜${MAX_ASSOCIATIONS}個にする（現在 ${n}）`);
+    }
   }
   for (const a of problem.associations) {
     if (!fragmentIds.has(a.fragmentId)) errors.push(`${a.id}: 着眼点 ${a.fragmentId} がない`);
+    for (const r of a.rejectedBy ?? []) {
+      if (!fragmentIds.has(r.fragmentId)) errors.push(`${a.id}: 消す着眼点 ${r.fragmentId} がない`);
+      if (r.fragmentId === a.fragmentId) errors.push(`${a.id}: 自分の着眼点では消せない`);
+      if (r.reason.trim() === "") errors.push(`${a.id}: 消える理由がない`);
+    }
+  }
+  // 消える連想は、解答で使う考えのもとにしてはいけない（見つけると消えてしまうため）
+  const needed = new Set([
+    ...problem.combinations.flatMap((c) => c.from),
+    ...problem.skeleton.flatMap((k) => k.thoughts),
+    ...problem.solution.flatMap((s) => s.fromThoughts),
+  ]);
+  for (const a of problem.associations) {
+    if (a.rejectedBy?.length && needed.has(a.id)) {
+      errors.push(`${a.id}: 消える連想が、組み合わせ・骨組み・解答に使われている`);
+    }
   }
   const used = new Set<string>();
   for (const c of problem.combinations) {

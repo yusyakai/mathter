@@ -76,6 +76,30 @@ export const alwaysPositive: Problem = {
       "patternId": "condition-equation",
       "title": "$k$ の不等式にする",
       "detail": "求めるのは $k$ の範囲。「すべての $x$ で成り立つ」という条件を、$k$ だけの不等式に直す。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f2",
+      "title": "$x$ に数を代入",
+      "detail": "具体的な数を入れて確かめる。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "1つの $x$ で確かめても、すべての $x$ で成り立つとは言えない。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f3",
+      "title": "$D>0$",
+      "detail": "判別式が正。グラフと $x$ 軸の共有点が2個。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "すべての $x$ で正なら、$x$ 軸と共有点をもたない。共有点2個の $D>0$ ではない。"
+        }
+      ]
     }
   ],
   "combinations": [

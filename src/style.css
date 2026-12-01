@@ -1,36 +1,57 @@
 :root {
-  --bg: #f6f5f1;
+  --bg: #fff8ef;
+  --bg2: #eef6ff;
   --panel: #ffffff;
-  --text: #1f2328;
-  --muted: #5d6570;
-  --line: #d9d6cc;
-  --accent: #1d5fd0;
-  --accent-soft: #e3ecfb;
-  --mark: #ffe9a8;
-  --mark-line: #c98a00;
-  --combo: #e6f4ea;
-  --combo-line: #2e7d4f;
+  --text: #2a2540;
+  --muted: #6b6684;
+  --line: #e4dff0;
+  --accent: #5b5bf0;
+  --accent-soft: #ecebff;
+  --mark: #fff0a8;
+  --mark-line: #e0a800;
+  --combo: #fff4d6;
+  --combo-line: #e8a400;
+  /* 着眼点ごとの色（シャボン玉・雲・解答ボードのことば） */
+  --h0: #ff6fa0;
+  --h1: #3fb4f5;
+  --h2: #f5b400;
+  --h3: #2fc58e;
+  --h4: #9b7bff;
+  --h5: #ff8a3d;
+  --hc: #e8a400;
+  --hn: #8a86a3;
+  --round: "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "M PLUS Rounded 1c", "Kosugi Maru",
+    "BIZ UDPGothic", "Hiragino Sans", "Noto Sans JP", "Meiryo", sans-serif;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15171a;
-    --panel: #1f2226;
-    --text: #e8e6e1;
-    --muted: #a3a9b2;
-    --line: #3a3f46;
-    --accent: #7fb0ff;
-    --accent-soft: #23344f;
+    --bg: #17152a;
+    --bg2: #10202e;
+    --panel: #221f38;
+    --text: #f1eefc;
+    --muted: #b2adc9;
+    --line: #3b3657;
+    --accent: #9d9dff;
+    --accent-soft: #2e2c5c;
     --mark: #5a4a12;
     --mark-line: #e0b040;
-    --combo: #1d3527;
-    --combo-line: #6cc390;
+    --combo: #3a3116;
+    --combo-line: #f0c040;
+    --h0: #ff8ab3;
+    --h1: #6ccaff;
+    --h2: #ffd04d;
+    --h3: #57dba9;
+    --h4: #b39cff;
+    --h5: #ffa66b;
+    --hc: #ffc940;
+    --hn: #a7a3bf;
   }
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: var(--bg);
+  background: linear-gradient(160deg, var(--bg) 0%, var(--bg2) 100%) fixed;
   color: var(--text);
   font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
   font-size: 1.0625rem;
@@ -318,3 +339,127 @@ li.problem-item:hover { border-color: var(--line); }
 }
 .quick-zone.is-over { background: var(--accent-soft); border-style: solid; }
 @media (min-width: 1080px) { .quick-drop { display: none; } }
+
+/* ===== ポップな見た目 ===== */
+.hue-0 { --hue: var(--h0); } .hue-1 { --hue: var(--h1); } .hue-2 { --hue: var(--h2); }
+.hue-3 { --hue: var(--h3); } .hue-4 { --hue: var(--h4); } .hue-5 { --hue: var(--h5); }
+.hue-c { --hue: var(--hc); } .hue-n { --hue: var(--hn); }
+.app-header h1 { font-family: var(--round); font-size: 1.4rem; color: var(--accent); }
+.panel { border-radius: 22px; border: none; box-shadow: 0 6px 24px rgb(80 60 160 / 0.10); }
+.panel h2 { color: var(--text); }
+.flow-label { display: inline-flex; align-items: center; gap: 8px; font-family: var(--round); font-size: 1.05rem; }
+.flow-number {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 0.9rem;
+}
+.hint-button, .primary, .card-actions button, .link-button { font-family: var(--round); }
+
+/* 見つけた着眼点は、その色の札にする */
+.fragment.is-found {
+  background: color-mix(in srgb, var(--hue, var(--accent)) 22%, var(--panel));
+  border-bottom: 3px solid var(--hue, var(--accent)); border-radius: 10px;
+}
+.fragment.is-active {
+  background: var(--hue, var(--accent)); color: #fff; border-bottom-color: transparent;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--hue, var(--accent)) 45%, transparent);
+}
+
+/* 連想のシャボン玉 */
+.bubble-area { margin-top: 4px; }
+.bubbles { list-style: none; margin: 0; padding: 8px 0 4px; display: flex; flex-wrap: wrap; gap: 14px 12px; align-items: center; }
+.bubble {
+  position: relative; display: inline-grid; place-items: center; min-width: 4.8em; min-height: 4.8em;
+  padding: 0.9em 1.2em; border-radius: 50%; color: var(--text); font-family: var(--round); font-weight: 700;
+  font-size: 0.95rem; line-height: 1.4; text-align: center; cursor: grab;
+  border: 2px solid color-mix(in srgb, var(--hue) 75%, white);
+  background:
+    radial-gradient(circle at 30% 26%, rgb(255 255 255 / 0.95) 0 7%, transparent 8%),
+    radial-gradient(circle at 70% 78%, rgb(255 255 255 / 0.45) 0 5%, transparent 6%),
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--hue) 8%, var(--panel)) 0%,
+      color-mix(in srgb, var(--hue) 30%, var(--panel)) 75%, color-mix(in srgb, var(--hue) 50%, var(--panel)) 100%);
+  box-shadow: inset -6px -8px 14px color-mix(in srgb, var(--hue) 25%, transparent),
+    0 6px 14px color-mix(in srgb, var(--hue) 30%, transparent);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  animation: bubble-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both, bubble-float 4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 70ms), calc(var(--i, 0) * -0.7s);
+  transition: opacity 0.2s, transform 0.2s;
+}
+.bubble-text { max-width: 9em; overflow-wrap: anywhere; }
+.bubble:hover { filter: brightness(1.04); }
+.bubble.is-dim { opacity: 0.55; }
+.bubble.is-selected { outline: 3px solid var(--hue); outline-offset: 3px; }
+.bubble.is-known { font-weight: 400; color: var(--muted); }
+.bubble.is-dragging { opacity: 0.25; }
+.bubble.is-overlay { cursor: grabbing; animation: none; transform: scale(1.08); }
+.bubble.is-popping { pointer-events: none; animation: bubble-pop 0.9s ease-out forwards; }
+@keyframes bubble-in { from { transform: scale(0.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes bubble-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@keyframes bubble-pop {
+  0% { transform: scale(1); opacity: 1; }
+  35% { transform: scale(1.25); opacity: 1; border-style: dashed; }
+  100% { transform: scale(1.6); opacity: 0; filter: blur(2px); }
+}
+.bubble-detail {
+  margin: 10px 0 4px; padding: 10px 14px; border-radius: 18px; font-size: 0.95rem;
+  background: color-mix(in srgb, var(--hue) 10%, var(--panel)); border: 2px solid color-mix(in srgb, var(--hue) 55%, var(--panel));
+}
+.bubble-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--round); }
+.close-button {
+  flex: none; width: 32px; height: 32px; border: none; border-radius: 50%; background: none;
+  color: var(--muted); font-size: 1.2rem;
+}
+.close-button:hover { background: var(--line); }
+.gone { margin-top: 6px; font-size: 0.85rem; }
+.gone .link-button { margin-left: 0; }
+.gone-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.gone-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.gone-name {
+  padding: 0 10px; border: 1.5px dashed var(--hue); border-radius: 12px; color: var(--muted);
+  text-decoration: line-through; font-family: var(--round);
+}
+.gone-reason { color: var(--muted); }
+
+/* 思考ボードの雲（漫画の、考えごとの吹き出し） */
+.board { background: linear-gradient(180deg, color-mix(in srgb, var(--h1) 10%, var(--panel)), var(--panel) 60%); }
+.board .thoughts { gap: 22px 14px; padding: 4px 0 14px; }
+.thoughts > li:has(.cloud) { position: relative; }
+.thoughts > li:has(.cloud)::before, .thoughts > li:has(.cloud)::after {
+  content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+  background: color-mix(in srgb, var(--hue-tail, var(--line)) 18%, var(--panel));
+  border: 2px solid color-mix(in srgb, var(--hue-tail, var(--line)) 70%, var(--panel));
+}
+.thoughts > li:has(.cloud)::before { width: 12px; height: 12px; left: 14px; bottom: -11px; }
+.thoughts > li:has(.cloud)::after { width: 7px; height: 7px; left: 6px; bottom: -20px; }
+.thoughts > li:has(.hue-0) { --hue-tail: var(--h0); } .thoughts > li:has(.hue-1) { --hue-tail: var(--h1); }
+.thoughts > li:has(.hue-2) { --hue-tail: var(--h2); } .thoughts > li:has(.hue-3) { --hue-tail: var(--h3); }
+.thoughts > li:has(.hue-4) { --hue-tail: var(--h4); } .thoughts > li:has(.hue-5) { --hue-tail: var(--h5); }
+.thoughts > li:has(.hue-c) { --hue-tail: var(--hc); }
+.card.cloud {
+  overflow: visible; border-radius: 28px; border: 2px solid color-mix(in srgb, var(--hue, var(--line)) 70%, var(--panel));
+  background: color-mix(in srgb, var(--hue, var(--line)) 14%, var(--panel));
+  box-shadow: 6px 6px 0 -2px color-mix(in srgb, var(--hue, var(--line)) 18%, var(--panel)),
+    -5px 5px 0 -1px color-mix(in srgb, var(--hue, var(--line)) 12%, var(--panel));
+  animation: bubble-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.card.cloud .card-head { border-radius: 28px; font-family: var(--round); padding: 6px 14px 6px 16px; }
+.card.cloud .card-detail { overflow-x: auto; border-top-color: color-mix(in srgb, var(--hue, var(--line)) 40%, var(--panel)); }
+.card.cloud.is-combination { border-width: 3px; }
+.card.cloud.is-rejected { opacity: 0.65; border-style: dashed; }
+.card.cloud.is-overlay { box-shadow: 0 10px 28px rgb(0 0 0 / 0.25); }
+.rejected-note { margin: 0 0 6px; padding: 4px 10px; border-radius: 10px; background: var(--mark); font-size: 0.85rem; }
+
+/* 解答ボードのことばも、もとの色で */
+.snippet {
+  font-family: var(--round); border: 2px solid color-mix(in srgb, var(--hue, var(--accent)) 70%, var(--panel));
+  background: color-mix(in srgb, var(--hue, var(--accent)) 16%, var(--panel));
+}
+.answer-row { border-radius: 16px; border-width: 2px; }
+.answer-new { border-radius: 16px; }
+.quick-zone { border-radius: 999px; font-family: var(--round); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble, .card.cloud { animation: none; }
+  .bubble.is-popping { animation: none; opacity: 0; }
+}
+.reject-editor { margin: 2px 0 8px; }
+.reject-editor .pair { padding: 6px 10px; margin-bottom: 6px; border: 1px dashed var(--line); border-radius: 12px; }

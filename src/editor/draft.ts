@@ -1,6 +1,6 @@
 import katex from "katex";
 import { prepare } from "../graph/spec";
-import { sourcesOf, validateProblem } from "../thoughts";
+import { MAX_ASSOCIATIONS, sourcesOf, validateProblem } from "../thoughts";
 import { mathRanges } from "../words";
 import type {
   Association,
@@ -151,6 +151,12 @@ export function removeMark(d: Draft, id: string): Draft {
   let next: Draft = {
     ...d,
     marks: d.marks.filter((m) => m.id !== id),
+    // この着眼点で消える、としていた連想からも外す
+    associations: d.associations.map((a) =>
+      a.rejectedBy?.some((r) => r.fragmentId === id)
+        ? { ...a, rejectedBy: a.rejectedBy.filter((r) => r.fragmentId !== id) }
+        : a,
+    ),
     solution: d.solution.map((s) => ({
       ...s,
       fromFragments: s.fromFragments.filter((f) => f !== id),
@@ -294,9 +300,19 @@ export function issues(d: Draft): Issue[] {
   for (const m of d.marks) {
     const mine = d.associations.filter((a) => a.fragmentId === m.id);
     if (mine.length === 0) add("marks", `着眼点「${markText(m.id)}」に、連想を1つ以上入れてください。`);
-    if (mine.length > 3) add("marks", `着眼点「${markText(m.id)}」の連想は3つまでです。`);
+    if (mine.length > MAX_ASSOCIATIONS) {
+      add("marks", `着眼点「${markText(m.id)}」の連想は${MAX_ASSOCIATIONS}つまでです。`);
+    }
     for (const a of mine) {
       if (a.title.trim() === "") add("marks", `着眼点「${markText(m.id)}」に、一言が空の連想があります。`);
+      for (const r of a.rejectedBy ?? []) {
+        if (!d.marks.some((x) => x.id === r.fragmentId) || r.fragmentId === a.fragmentId) {
+          add("marks", `連想「${label(a.title)}」：消す着眼点を選んでください。`);
+        } else if (r.reason.trim() === "") {
+          add("marks", `連想「${label(a.title)}」：消える理由を入れてください。`);
+        }
+        checkMath("marks", `連想「${label(a.title)}」の消える理由`, r.reason);
+      }
       checkMath("marks", `連想「${label(a.title)}」`, `${a.title} ${a.detail}`);
       checkLength("marks", a.title);
       checkGraph("marks", `連想「${label(a.title)}」`, a.graph);
@@ -366,6 +382,19 @@ export function issues(d: Draft): Issue[] {
       add("solution", `模範解答の${i + 1}行目に、もとになった着眼点や考えが付いていません（付けなくても試せます）。`, false);
     }
   });
+
+  const fading = new Set(d.associations.filter((a) => a.rejectedBy?.length).map((a) => a.id));
+  const usesFading = [
+    ...d.combinations.flatMap((c) => c.from),
+    ...d.skeleton.flatMap((k) => k.thoughts),
+    ...d.solution.flatMap((s) => s.fromThoughts),
+  ].filter((id) => fading.has(id));
+  for (const id of new Set(usesFading)) {
+    add(
+      "combos",
+      `「${title(id)}」は、ほかの着眼点を見つけると消える連想なので、組み合わせ・骨組み・模範解答には使えません。`,
+    );
+  }
 
   if (!list.some((x) => x.blocking) && !looped) {
     for (const message of validateProblem(problem)) add("solution", message);

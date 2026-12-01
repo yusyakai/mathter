@@ -87,6 +87,54 @@ export const axisMax: Problem = {
       "patternId": "extreme-candidates",
       "title": "頂点か端点",
       "detail": "最大値の候補は頂点か端点。頂点と両端のうち、一番高い所を探す。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f4",
+      "title": "微分",
+      "detail": "関数の最大・最小を調べる道具。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f2",
+          "reason": "2次関数なので、微分しなくても平方完成で軸が分かる。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f4",
+      "title": "存在しない",
+      "detail": "最大値がないこともある。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "定義域 $0\\le x\\le 2$ は端を含んで区切られているので、最大値は必ずある。"
+        }
+      ]
+    },
+    {
+      "id": "x3",
+      "fragmentId": "f4",
+      "title": "頂点で最大",
+      "detail": "上に凸の放物線なら、頂点が一番高い。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f2",
+          "reason": "$x^2$ の係数が正（下に凸）なので、頂点は一番低い所。最大にはならない。"
+        }
+      ]
+    },
+    {
+      "id": "x4",
+      "fragmentId": "f1",
+      "title": "$a$ の値を求める",
+      "detail": "文字の値を方程式で決める。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f4",
+          "reason": "求めるのは最大値。$a$ の値は決めず、$a$ で場合分けする。"
+        }
+      ]
     }
   ],
   "combinations": [

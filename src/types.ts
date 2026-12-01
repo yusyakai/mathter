@@ -34,6 +34,17 @@ export interface Association {
   detail: RichText;
   /** 「くわしく」で一緒に見せるグラフ */
   graph?: GraphSpec;
+  /**
+   * ほかの着眼点を見つけると、いらないと分かって消える連想（シャボン玉がはじける）。
+   * 例：「最小値」→「微分」は、「2次関数」を見つけると消える（平方完成で足りるため）。
+   */
+  rejectedBy?: Rejection[];
+}
+
+/** 連想を消す着眼点と、その理由。 */
+export interface Rejection {
+  fragmentId: string;
+  reason: RichText;
 }
 
 /**

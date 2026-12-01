@@ -76,6 +76,42 @@ export const wordArea: Problem = {
       "patternId": "variable-range",
       "title": "$x$ の範囲",
       "detail": "長さは正の数なので、縦も横も正。そこから $x$ のとりうる範囲が決まり、最大値はその範囲の中で考える。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f2",
+      "title": "対角線",
+      "detail": "長方形の向かい合う頂点を結ぶ線。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "求めるのは面積。対角線は使わない。"
+        }
+      ]
+    },
+    {
+      "id": "x2",
+      "fragmentId": "f3",
+      "title": "微分",
+      "detail": "関数の最大を調べる道具。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f2",
+          "reason": "長方形の面積は $x$ の2次式になるので、平方完成で足りる。"
+        }
+      ]
+    },
+    {
+      "id": "x3",
+      "fragmentId": "f1",
+      "title": "円周",
+      "detail": "円のまわりの長さ。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f2",
+          "reason": "作るのは長方形。円ではない。"
+        }
+      ]
     }
   ],
   "combinations": [

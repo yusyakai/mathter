@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { patterns } from "./data/patterns";
 import { problems } from "./data/problems";
 import {
+  rejectionOf,
   cardContaining,
   findCombination,
   sanitizeBoard,
@@ -89,5 +90,27 @@ describe("連想の型", () => {
         });
       }
     }
+  });
+});
+
+describe("はじけて消える連想", () => {
+  const p = problems.find((x) => x.id === "quadratic-min")!;
+  const x1 = p.associations.find((a) => a.id === "x1")!;
+  it("消す着眼点を見つけると、理由が返る", () => {
+    expect(rejectionOf(x1, ["f4"])).toBeUndefined();
+    expect(rejectionOf(x1, ["f4", "f1"])?.reason).toContain("平方完成");
+  });
+  it("消える連想を組み合わせに使うと、検査で見つかる", () => {
+    const bad = { ...p, combinations: [...p.combinations, { id: "cz", from: ["x1", "a2"] as [string, string], title: "z", detail: "" }] };
+    expect(validateProblem(bad).some((e) => e.includes("消える連想"))).toBe(true);
+  });
+  it("自分の着眼点では消せない", () => {
+    const bad = {
+      ...p,
+      associations: p.associations.map((a) =>
+        a.id === "x1" ? { ...a, rejectedBy: [{ fragmentId: "f4", reason: "x" }] } : a,
+      ),
+    };
+    expect(validateProblem(bad).some((e) => e.includes("自分の着眼点"))).toBe(true);
   });
 });

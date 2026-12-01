@@ -103,7 +103,7 @@ test("模範の骨組みがなくても試せる。その問題では「配置�
   await expect(step(page, 5).locator(".issues")).toContainText("なくても試せます");
   await page.locator(".editor-bar a.primary").click();
   await fragment(page, "f1").click();
-  await drag(page, candidate(page, "a1").locator(".card-head"), page.locator(".answer-new"));
+  await drag(page, candidate(page, "a1"), page.locator(".answer-new"));
   await expect(page.locator(".answer-row")).toHaveCount(1);
   await expect(page.getByText("配置を確かめる")).toHaveCount(0);
 });
@@ -130,7 +130,7 @@ test("新しい型を作ると、連想ノートに貯まる", async ({ page }) 
 
   await page.locator(".editor-bar a.primary").click();
   await fragment(page, "f2").click();
-  await drag(page, candidate(page, "a2").locator(".card-head"), board(page).locator("h2"));
+  await drag(page, candidate(page, "a2"), board(page).locator("h2"));
   await page.getByRole("link", { name: "連想ノート" }).click();
   await expect(page.locator(".pattern", { hasText: "「自然数」" })).toHaveCount(1);
 });

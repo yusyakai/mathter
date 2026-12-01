@@ -9,6 +9,8 @@ export default defineConfig({
     baseURL: "http://localhost:4174",
     trace: "off",
     viewport: { width: 1360, height: 1000 },
+    // シャボン玉のふわふわした動きを止めて、つかむ位置を安定させる
+    contextOptions: { reducedMotion: "reduce" },
   },
   webServer: {
     command: "npm run build && npx vite preview --port 4174 --strictPort",

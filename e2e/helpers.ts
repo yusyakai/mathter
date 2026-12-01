@@ -21,9 +21,9 @@ export const board = (page: Page) => page.locator(".board");
 export const boardCard = (page: Page, thoughtId: string) =>
   board(page).locator(`[data-thought="${thoughtId}"] .card-head`);
 
-/** 問題の下に出る、連想のカード。 */
+/** 問題の下に浮かぶ、連想のシャボン玉。 */
 export const candidate = (page: Page, thoughtId: string) =>
-  page.locator(".panel").first().locator(`[data-thought="${thoughtId}"]`);
+  page.locator(`.bubbles [data-thought="${thoughtId}"]`);
 
 /** 問題文の着眼点。 */
 export const fragment = (page: Page, fragmentId: string) =>
@@ -33,11 +33,11 @@ export const fragment = (page: Page, fragmentId: string) =>
 export const problemWord = (page: Page, text: string) =>
   page.locator(".problem-text .word", { hasText: text });
 
-/** 着眼点を開き、そこからの連想を思考ボードへ運ぶ。 */
+/** 着眼点を見つけて（まだなら）、そこから浮かんだシャボン玉を思考ボードへ運ぶ。 */
 export async function collect(page: Page, fragmentId: string, thoughtId: string): Promise<void> {
   const f = fragment(page, fragmentId);
-  if (!((await f.getAttribute("class")) ?? "").includes("is-active")) await f.click();
-  await drag(page, candidate(page, thoughtId).locator(".card-head"), board(page).locator("h2"));
+  if (!((await f.getAttribute("class")) ?? "").includes("is-found")) await f.click();
+  await drag(page, candidate(page, thoughtId), board(page).locator("h2"));
 }
 
 /** 解答ボードの段。 */

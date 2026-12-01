@@ -17,6 +17,8 @@ interface AiDraft {
     title: string;
     detail: string;
     graph?: GraphSpec;
+    /** ほかの着眼点を見つけると消える連想の、消す着眼点（marks の文字列）と理由 */
+    rejectedBy?: { mark: string; reason: string }[];
   }[];
   combinations: { key: string; from: string[]; title: string; detail: string; graph?: GraphSpec }[];
   skeleton: string[][];
@@ -42,6 +44,9 @@ export function toAiDraft(p: Problem): AiDraft {
       title: a.title,
       detail: a.detail,
       ...(a.graph ? { graph: a.graph } : {}),
+      ...(a.rejectedBy?.length
+        ? { rejectedBy: a.rejectedBy.map((r) => ({ mark: markText(r.fragmentId), reason: r.reason })) }
+        : {}),
     })),
     combinations: p.combinations.map((c) => ({
       key: k(c.id),
@@ -81,12 +86,13 @@ mathter は「問題文のどこに目をつけ、そこから何を連想し、
 - unit: 単元（例：「数学Ⅰ 2次関数」）
 - text: 問題文。数式は $ で囲んだ LaTeX で書く
 - marks: 着眼点。問題文（text）の中の一部分を、そのままの文字列で書く。生徒が見るべき順に並べる。3〜5個
-- associations: 着眼点から連想すること。着眼点1つにつき1〜3個
+- associations: 着眼点から連想すること。着眼点1つにつき2〜5個。生徒がその語を見て思い浮かべそうなものを幅広く出す（正しい方針だけでなく、思い浮かびやすいが実は使わないものも入れる）
   - key: "A1" "A2" … の名前
   - mark: どの着眼点からの連想か（marks の文字列のどれか）
   - pattern: 下の「型の一覧」に合うものがあればその id、なければ null
   - title: 思考ボードのカードに出すことば。単語か短い文にする（15字くらいまで。例：「平方完成」「頂点か端点」「軸 $x=a$ が動く」）。生徒がそのまま解答の骨組みに置けることばにする
   - detail: カードを開くと出る説明。なぜそう考えるか、どう使うか。計算の手順をすべて書くのではなく、考え方を1〜2文で
+  - rejectedBy: 思い浮かびやすいが、ほかの着眼点を見ると「いらない」と分かる連想に付ける。[{"mark": 消す着眼点（marks の文字列。自分の着眼点以外）, "reason": いらない理由を1文で}]。例：「最小値」からの「微分」は、「2次関数」を見ると平方完成で足りるので消える。rejectedBy を付けた連想は、combinations・skeleton・solution には使わない
 - combinations: 2つの考えをくっつけると生まれる新しい考え。0〜4個
   - key: "C1" "C2" … の名前
   - from: もとになる2つの考えの key（連想でも、別の組み合わせでもよい）
@@ -215,6 +221,11 @@ export function fromAiDraft(
     if (str(a.key)) keyId.set(str(a.key), aid);
     const patternId = patternIds.has(str(a.pattern)) ? str(a.pattern) : undefined;
     const graph = readGraph(a.graph);
+    const rejectedBy = arr(a.rejectedBy).flatMap((raw) => {
+      const r = obj(raw);
+      const by = markId.get(str(r.mark).trim());
+      return by && by !== fragmentId ? [{ fragmentId: by, reason: str(r.reason) }] : [];
+    });
     associations.push({
       id: aid,
       fragmentId,
@@ -222,6 +233,7 @@ export function fromAiDraft(
       title: str(a.title),
       detail: str(a.detail),
       ...(graph ? { graph } : {}),
+      ...(rejectedBy.length ? { rejectedBy } : {}),
     });
   }
 
