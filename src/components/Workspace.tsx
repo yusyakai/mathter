@@ -35,7 +35,7 @@ import {
 } from "../thoughts";
 import type { Problem } from "../types";
 import { AnswerBoard } from "./AnswerBoard";
-import { Bubbles, type Popped } from "./Bubbles";
+import { BubbleDetail, BubbleStage, type Popped } from "./Bubbles";
 import { Card } from "./Card";
 import { isAnswerZone, ZONE_ORDER, type DragData, type DropZone } from "./dnd";
 import { snippetHueClass, thoughtHueClass } from "./hues";
@@ -94,7 +94,6 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const [selectedBubble, setSelectedBubble] = useState<string | null>(null);
   /** はじけている最中のシャボン玉（少しのあいだだけ見せる） */
   const [popping, setPopping] = useState<Popped[]>([]);
-  const [showGone, setShowGone] = useState(false);
   const [overAnswer, setOverAnswer] = useState(false);
   /** 画面の下の置き場所の上にいる間は、画面を自動で送らない（落としにくくなるため） */
   const overQuick = useRef(false);
@@ -130,10 +129,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
       setFragment(id);
       if (popped.length > 0) {
         setPopping(popped);
-        setProblemMessage(
-          `ポン！ ${popped.map((p) => `「${p.association.title.replace(/\$/g, "")}」`).join("")} が消えました。`,
-        );
-        window.setTimeout(() => setPopping([]), 1200);
+        window.setTimeout(() => setPopping([]), 900);
       }
       return;
     }
@@ -232,10 +228,12 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
     (a) => found.includes(a.fragmentId) && !rejectionOf(a, found) && !board.includes(a.id),
   );
   const poppingIds = new Set(popping.map((p) => p.association.id));
-  const gone: Popped[] = problem.associations.flatMap((a) => {
+  // はじけ終わった連想は、もとの場所にうすい跡を残す（タップすると理由が出る）
+  const ghosts: Popped[] = problem.associations.flatMap((a) => {
     const rejection = found.includes(a.fragmentId) ? rejectionOf(a, found) : undefined;
-    return rejection && !poppingIds.has(a.id) ? [{ association: a, rejection }] : [];
+    return rejection && !poppingIds.has(a.id) && !board.includes(a.id) ? [{ association: a, rejection }] : [];
   });
+  const openBubble = bubbles.find((b) => b.id === selectedBubble);
   const cards = visibleCards(problem, board);
   const used = new Set(rows.flat().flatMap((s) => s.thoughtId ?? []));
   const judge = settings.judge && problem.skeleton.length > 0;
@@ -320,24 +318,36 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
               <span className="flow-number">1</span>問題
             </span>
           </h2>
-          <ProblemText
+          <BubbleStage
             problem={problem}
             found={found}
-            showOrder={showOrder}
+            bubbles={bubbles}
+            popping={popping}
+            ghosts={ghosts}
             active={fragment}
-            highlighted={step?.fromFragments ?? []}
-            onSelect={selectFragment}
-            onMiss={() =>
-              setProblemMessage("そこからは、特に連想するものはありません。ほかの部分を見てみましょう。")
-            }
-            drag
-          />
+            selected={openBubble ? openBubble.id : null}
+            onSelect={setSelectedBubble}
+            known={isKnown}
+          >
+            <ProblemText
+              problem={problem}
+              found={found}
+              showOrder={showOrder}
+              active={fragment}
+              highlighted={step?.fromFragments ?? []}
+              onSelect={selectFragment}
+              onMiss={() =>
+                setProblemMessage("そこからは、特に連想するものはありません。ほかの部分を見てみましょう。")
+              }
+              drag
+            />
+          </BubbleStage>
           <p className="guide">
             {showOrder
               ? "丸数字は、見る順番の目安です。"
               : found.length > 0
-                ? "ほかの部分もタップすると、連想が増えたり、いらない連想がはじけて消えたりします。使えそうなシャボン玉を、思考ボードへ運びます。"
-                : "どこに目をつけますか？ 気になることばをタップすると、そこから連想されるものがシャボン玉になって浮かびます。"}
+                ? "ほかのことばもタップすると、連想が増えたり、いらない連想がはじけたりします。使えそうなシャボン玉を、思考ボードへ運びます。"
+                : "気になることばをタップすると、そのまわりに連想がシャボン玉になって浮かびます。"}
           </p>
           {problemMessage && (
             <p className="message" role="status">
@@ -353,19 +363,15 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             {showOrder ? "見る順番をかくす" : "見る順番を表示"}
           </button>
 
-          <Bubbles
-            problem={problem}
-            bubbles={bubbles}
-            popping={popping}
-            gone={gone}
-            active={fragment}
-            selected={bubbles.some((b) => b.id === selectedBubble) ? selectedBubble : null}
-            onSelect={setSelectedBubble}
-            known={isKnown}
-            onToggleKnown={toggleKnownOf}
-            showGone={showGone}
-            onToggleGone={() => setShowGone((v) => !v)}
-          />
+          {openBubble && (
+            <BubbleDetail
+              problem={problem}
+              association={openBubble}
+              known={isKnown(openBubble.id)}
+              onToggleKnown={toggleKnownOf(openBubble.id)}
+              onClose={() => setSelectedBubble(null)}
+            />
+          )}
         </section>
 
         <Board empty={cards.length === 0} active={dragging?.kind === "card"}>

@@ -21,9 +21,9 @@ export const board = (page: Page) => page.locator(".board");
 export const boardCard = (page: Page, thoughtId: string) =>
   board(page).locator(`[data-thought="${thoughtId}"] .card-head`);
 
-/** 問題の下に浮かぶ、連想のシャボン玉。 */
+/** 問題文のまわりに浮かぶ、連想のシャボン玉。 */
 export const candidate = (page: Page, thoughtId: string) =>
-  page.locator(`.bubbles [data-thought="${thoughtId}"]`);
+  page.locator(`.stage [data-thought="${thoughtId}"]`);
 
 /** 問題文の着眼点。 */
 export const fragment = (page: Page, fragmentId: string) =>

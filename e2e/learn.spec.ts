@@ -45,15 +45,25 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、ほ�
   await expect(candidate(page, "x2")).toHaveText("存在しない");
   await expect(candidate(page, "a6")).toBeVisible();
 
+  const before = await candidate(page, "a6").boundingBox();
   await fragment(page, "f1").click(); // 2次関数
   await expect(candidate(page, "x1")).toHaveCount(0);
-  await expect(page.locator(".problem-panel .message")).toContainText("「微分」");
   // 2次関数からの連想のうち、最小値を見つけた時点でいらない「解の公式」は、出てすぐはじける
   await expect(candidate(page, "x4")).toHaveCount(0);
   await expect(candidate(page, "a1")).toHaveText("平方完成");
+  // 消えたことは文章では出さず、もとの場所にうすい跡が残る。ほかのシャボン玉は動かない
+  await expect(page.locator(".problem-panel .message")).toHaveCount(0);
+  await expect(page.locator('[data-ghost="x1"]')).toBeVisible();
+  expect(await candidate(page, "a6").boundingBox()).toEqual(before);
 
-  await page.getByText(/消えた連想を見る/).click();
-  await expect(page.locator(".gone-list")).toContainText("平方完成で頂点が分かる");
+  // 跡をタップすると理由が出て、ほかの所をタップすると閉じる
+  await page.locator('[data-ghost="x1"]').click();
+  await expect(page.locator(".ghost-reason")).toContainText("平方完成で頂点が分かる");
+  await page.locator(".problem-panel .guide").click();
+  await expect(page.locator(".ghost-reason")).toHaveCount(0);
+  await page.locator('[data-ghost="x1"]').click();
+  await page.locator(".ghost-reason").click();
+  await expect(page.locator(".ghost-reason")).toHaveCount(0);
 
   // 思考ボードに置いたあとで「いらない」と分かった連想は、勝手には消さず、印を付ける
   await collect(page, "f4", "x2");
@@ -62,6 +72,21 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、ほ�
   await expect(cloud).toContainText("いらないかも");
   await boardCard(page, "x2").click();
   await expect(cloud.locator(".rejected-note")).toContainText("最小値は必ずある");
+});
+
+test("シャボン玉は押したことばのまわりに浮かび、問題文には重ならない", async ({ page }) => {
+  await page.goto("/#/p/quadratic-min");
+  await fragment(page, "f4").click();
+  const text = (await page.locator(".problem-text").boundingBox())!;
+  const word = (await fragment(page, "f4").boundingBox())!;
+  for (const b of await page.locator(".stage .bubble[data-thought]").all()) {
+    const r = (await b.boundingBox())!;
+    const overlapsText =
+      r.x < text.x + text.width && text.x < r.x + r.width && r.y < text.y + text.height && text.y < r.y + r.height;
+    expect(overlapsText).toBe(false);
+    // ことばから遠く離れすぎない
+    expect(Math.abs(r.y + r.height / 2 - (word.y + word.height / 2))).toBeLessThan(300);
+  }
 });
 
 test("シャボン玉をタップすると説明が開く", async ({ page }) => {
@@ -241,7 +266,7 @@ test("すべての内蔵の問題が、数式の誤りなく開ける", async ({
     }
     // はじけ終わるのを待ってから、浮かんだシャボン玉を1つずつタップして、説明とグラフを出す
     await expect(page.locator(".bubble.is-popping")).toHaveCount(0);
-    const bubbles = page.locator(".bubbles .bubble");
+    const bubbles = page.locator(".stage .bubble[data-thought]");
     const n = await bubbles.count();
     expect(n).toBeGreaterThan(0);
     for (let k = 0; k < n; k++) {
@@ -294,13 +319,13 @@ test("スマホでは、運んでいる間だけ画面の下に置き場所が�
   await expect(page.locator(".quick-drop")).toHaveCount(0);
 
   await fragment(page, "f4").tap();
-  await touchDragTo(await center('.bubbles [data-thought="a6"]'), "思考ボードへ");
+  await touchDragTo(await center('.stage [data-thought="a6"]'), "思考ボードへ");
   await expect(board(page).locator(".thought")).toHaveCount(1);
 
   await touchDragTo(await center(".problem-text .word", "における"), "解答ボードへ");
   expect(await chipCounts(page)).toEqual([1]);
   await fragment(page, "f1").tap();
-  await touchDragTo(await center('.bubbles [data-thought="a1"]'), "解答ボードへ");
+  await touchDragTo(await center('.stage [data-thought="a1"]'), "解答ボードへ");
   expect(await chipCounts(page)).toEqual([1, 1]);
   await expect(board(page).locator(".thought")).toHaveCount(2);
 

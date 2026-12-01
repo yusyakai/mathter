@@ -1,5 +1,15 @@
 import { useDraggable } from "@dnd-kit/core";
-import type { CSSProperties, SyntheticEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
+import { bubbleSize, placeBubbles, stageHeight, type Placed, type Rect } from "../bubbleLayout";
+import { displayLength } from "../editor/draft";
 import type { Association, Problem, Rejection } from "../types";
 import type { DragData } from "./dnd";
 import { Graph } from "./Graph";
@@ -12,138 +22,224 @@ export interface Popped {
   rejection: Rejection;
 }
 
-interface Props {
+interface StageProps {
   problem: Problem;
-  /** いま浮かんでいる連想（見つけた着眼点からの連想のうち、消えておらず、思考ボードにもないもの） */
+  /** 見つけた着眼点 */
+  found: string[];
+  /** いま浮かんでいる連想（消えておらず、思考ボードにもないもの） */
   bubbles: Association[];
-  /** いま、はじけている最中の連想 */
+  /** はじけている最中の連想 */
   popping: Popped[];
-  /** これまでに消えた連想と、その理由 */
-  gone: Popped[];
-  /** 最後にタップした着眼点。その連想は少し目立たせる */
+  /** はじけ終わった連想。もとの場所に、うすい跡を残す */
+  ghosts: Popped[];
+  /** 最後にタップした着眼点。その連想は濃く、ほかは少しうすく */
   active: string | null;
-  /** 説明を開いている連想 */
   selected: string | null;
   onSelect: (id: string | null) => void;
   known: (id: string) => boolean;
-  onToggleKnown: (id: string) => (() => void) | undefined;
-  showGone: boolean;
-  onToggleGone: () => void;
+  /** 問題文（ProblemText） */
+  children: ReactNode;
 }
 
-const stop = (e: SyntheticEvent) => e.stopPropagation();
-
 /**
- * 連想のシャボン玉。問題文の気になる部分をタップすると、そこから連想されるものが浮かぶ。
- * ほかの部分を見つけて「いらない」と分かった連想は、はじけて消える。
+ * 問題文と、そのまわりに浮かぶシャボン玉。
+ * シャボン玉は、押したことばの近くの、問題文に重ならない所に置く。
+ * 一度置いた場所は、ほかのシャボン玉が消えても動かさない（画面の幅が変わったときだけ置き直す）。
  */
-export function Bubbles({
+export function BubbleStage({
   problem,
+  found,
   bubbles,
   popping,
-  gone,
+  ghosts,
   active,
   selected,
   onSelect,
   known,
-  onToggleKnown,
-  showGone,
-  onToggleGone,
-}: Props) {
-  const open = bubbles.find((b) => b.id === selected);
-  if (bubbles.length === 0 && popping.length === 0 && gone.length === 0) return null;
+  children,
+}: StageProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const fixed = useRef<{ key: string; pos: Record<string, Placed> }>({ key: "", pos: {} });
+  const [layout, setLayout] = useState<{
+    pos: Record<string, Placed>;
+    anchors: Record<string, Rect>;
+    text: Rect;
+  } | null>(null);
+  const [tick, setTick] = useState(0);
+  const [ghostOpen, setGhostOpen] = useState<string | null>(null);
+
+  // 場所を決めるシャボン玉：見つけた着眼点からの連想すべて（思考ボードにあるものも、場所はとっておく）
+  const ids = problem.associations.filter((a) => found.includes(a.fragmentId)).map((a) => a.id);
+  const idsKey = ids.join(",");
+
+  // 理由の吹き出しは、ほかの所をタップしたら閉じる
+  useEffect(() => {
+    if (!ghostOpen) return;
+    const close = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target?.closest(".ghost-reason, [data-ghost]")) setGhostOpen(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [ghostOpen]);
+
+  // 幅や文字の大きさが変わったら、置き直す
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setTick((t) => t + 1));
+    observer.observe(stage);
+    const text = stage.querySelector(".problem-text");
+    if (text) observer.observe(text);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const textEl = stage?.querySelector(".problem-text");
+    if (!stage || !textEl) return;
+    const s = stage.getBoundingClientRect();
+    const rel = (r: DOMRect): Rect => ({ x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height });
+    const text = rel(textEl.getBoundingClientRect());
+    const anchors: Record<string, Rect> = {};
+    for (const f of found) {
+      const el = stage.querySelector(`[data-fragment="${f}"]`);
+      if (el) anchors[f] = rel(el.getBoundingClientRect());
+    }
+    const key = `${Math.round(s.width)}:${Math.round(text.w)}x${Math.round(text.h)}`;
+    if (fixed.current.key !== key) fixed.current = { key, pos: {} };
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const items = problem.associations
+      .filter((a) => ids.includes(a.id) && anchors[a.fragmentId])
+      .map((a) => ({ id: a.id, anchor: anchors[a.fragmentId], ...bubbleSize(displayLength(a.title), rem) }));
+    const pos = placeBubbles(s.width, text, items, fixed.current.pos);
+    fixed.current.pos = pos;
+    setLayout((old) =>
+      old && JSON.stringify(old) === JSON.stringify({ pos, anchors, text }) ? old : { pos, anchors, text },
+    );
+    // ids は idsKey で見張る
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, idsKey, problem]);
+
+  const pos = layout?.pos ?? {};
+  const height = layout ? stageHeight(layout.text, Object.values(pos)) : undefined;
+  const byId = new Map(problem.associations.map((a) => [a.id, a]));
+  const ghostOf = new Map(ghosts.map((g) => [g.association.id, g]));
+
+  /** シャボン玉の中心と、ことばの上か下のはしを結ぶ線 */
+  const line = (a: Association) => {
+    const p = pos[a.id];
+    const anchor = layout?.anchors[a.fragmentId];
+    if (!p || !anchor) return null;
+    const above = p.y + p.h <= anchor.y;
+    return {
+      x1: anchor.x + anchor.w / 2,
+      y1: above ? anchor.y : anchor.y + anchor.h,
+      x2: p.x + p.w / 2,
+      y2: p.y + p.h / 2,
+    };
+  };
+
   return (
-    <div className="bubble-area">
-      <ul className="bubbles" aria-label="連想">
-        {/* 問題データの順に並べ、はじけるシャボン玉もその場所ではじけさせる */}
-        {problem.associations.map((a) => {
-          const floating = bubbles.indexOf(a);
-          if (floating >= 0) {
-            return (
-              <li key={a.id}>
-                <Bubble
-                  problem={problem}
-                  association={a}
-                  index={floating}
-                  dim={active !== null && a.fragmentId !== active}
-                  selected={a.id === selected}
-                  known={known(a.id)}
-                  onSelect={() => onSelect(a.id === selected ? null : a.id)}
-                />
-              </li>
-            );
-          }
-          if (!popping.some((p) => p.association.id === a.id)) return null;
-          return (
-            <li key={a.id} aria-hidden="true">
-              <span className={`bubble is-popping ${thoughtHueClass(problem, a.id)}`}>
-                <span className="bubble-text">
-                  <Rich text={a.title} />
-                </span>
-              </span>
-            </li>
-          );
+    <div ref={stageRef} className="stage" style={height ? { height } : undefined}>
+      {found.length === 0 && <p className="stage-hint">気になることばをタップ！</p>}
+      <svg className="stage-lines" aria-hidden="true">
+        {bubbles.map((a) => {
+          const l = line(a);
+          return l ? (
+            <line
+              key={a.id}
+              className={`${thoughtHueClass(problem, a.id)} ${active !== null && a.fragmentId !== active ? "is-dim" : ""}`}
+              {...l}
+            />
+          ) : null;
         })}
-      </ul>
+      </svg>
+      <div className="stage-text">{children}</div>
 
-      {open && (
-        <div
-          className={`bubble-detail ${thoughtHueClass(problem, open.id)}`}
-          onMouseDown={stop}
-          onTouchStart={stop}
-        >
-          <div className="bubble-detail-head">
-            <strong>
-              <Rich text={open.title} />
-            </strong>
-            <button type="button" className="close-button" aria-label="とじる" onClick={() => onSelect(null)}>
-              ×
+      {bubbles.map((a, i) => {
+        const p = pos[a.id];
+        if (!p) return null;
+        return (
+          <Bubble
+            key={a.id}
+            problem={problem}
+            association={a}
+            box={p}
+            index={i}
+            dim={active !== null && a.fragmentId !== active}
+            selected={a.id === selected}
+            known={known(a.id)}
+            onSelect={() => onSelect(a.id === selected ? null : a.id)}
+          />
+        );
+      })}
+
+      {popping.map(({ association: a }) => {
+        const p = pos[a.id];
+        return p ? (
+          <span
+            key={`pop-${a.id}`}
+            aria-hidden="true"
+            className={`bubble is-popping ${thoughtHueClass(problem, a.id)}`}
+            style={boxStyle(p)}
+          >
+            <span className="bubble-text">
+              <Rich text={a.title} />
+            </span>
+          </span>
+        ) : null;
+      })}
+
+      {[...ghostOf.values()].map(({ association: a, rejection }) => {
+        const p = pos[a.id];
+        if (!p) return null;
+        const open = ghostOpen === a.id;
+        return (
+          <span key={`ghost-${a.id}`}>
+            <button
+              type="button"
+              data-ghost={a.id}
+              className={`bubble is-ghost ${thoughtHueClass(problem, a.id)}`}
+              style={boxStyle(p)}
+              aria-expanded={open}
+              aria-label={`消えた連想：${byId.get(a.id)?.title.replace(/\$/g, "") ?? ""}`}
+              onClick={() => setGhostOpen(open ? null : a.id)}
+            >
+              <span className="bubble-text">
+                <Rich text={a.title} />
+              </span>
             </button>
-          </div>
-          {open.detail.trim() !== "" && (
-            <p className="card-text">
-              <Words text={open.detail} drag idPrefix={`w:bubble:${open.id}`} thoughtId={open.id} />
-            </p>
-          )}
-          {open.graph && <Graph spec={open.graph} />}
-          {onToggleKnown(open.id) && (
-            <div className="card-actions">
-              <button type="button" aria-pressed={known(open.id)} onClick={onToggleKnown(open.id)}>
-                {known(open.id) ? "✓ もう分かる" : "もう分かる"}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {gone.length > 0 && (
-        <div className="gone">
-          <button type="button" className="link-button" aria-expanded={showGone} onClick={onToggleGone}>
-            {showGone ? "消えた連想をかくす" : `消えた連想を見る（${gone.length}）`}
-          </button>
-          {showGone && (
-            <ul className="gone-list">
-              {gone.map(({ association: a, rejection: r }) => (
-                <li key={a.id}>
-                  <span className={`gone-name ${thoughtHueClass(problem, a.id)}`}>
-                    <Rich text={a.title} />
-                  </span>
-                  <span className="gone-reason">
-                    <Rich text={r.reason} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+            {open && (
+              <span
+                className={`ghost-reason ${thoughtHueClass(problem, a.id)}`}
+                style={{
+                  left: Math.max(0, Math.min(p.x + p.w / 2 - 120, (layout?.text.w ?? 240) - 240)),
+                  // 問題文にかぶらないように、跡が問題文より上なら吹き出しも上に、下なら下に出す
+                  ...(layout && p.y + p.h <= layout.text.y
+                    ? { top: p.y - 6, transform: "translateY(-100%)" }
+                    : { top: p.y + p.h + 6 }),
+                }}
+                role="status"
+                // 吹き出しをタップしても閉じる
+                onClick={() => setGhostOpen(null)}
+              >
+                <Rich text={rejection.reason} />
+              </span>
+            )}
+          </span>
+        );
+      })}
     </div>
   );
 }
 
+const boxStyle = (p: Placed): CSSProperties => ({ left: p.x, top: p.y, width: p.w, height: p.h });
+
 interface BubbleProps {
   problem: Problem;
   association: Association;
+  box: Placed;
   index: number;
   dim: boolean;
   selected: boolean;
@@ -152,7 +248,7 @@ interface BubbleProps {
 }
 
 /** シャボン玉1つ。タップで説明が開き、つかむと思考ボードや解答ボードへ運べる。 */
-function Bubble({ problem, association, index, dim, selected, known, onSelect }: BubbleProps) {
+function Bubble({ problem, association, box, index, dim, selected, known, onSelect }: BubbleProps) {
   const data: DragData = { kind: "card", thoughtId: association.id };
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
     id: `bubble:${association.id}`,
@@ -160,7 +256,7 @@ function Bubble({ problem, association, index, dim, selected, known, onSelect }:
     attributes: { roleDescription: "運べる連想" },
   });
   // 1つずつ少しずらして、ふわふわ浮かぶ・ぽんと出る動きを付ける
-  const style = { "--i": index } as CSSProperties;
+  const style = { ...boxStyle(box), "--i": index } as CSSProperties;
   return (
     <button
       ref={setNodeRef}
@@ -184,5 +280,48 @@ function Bubble({ problem, association, index, dim, selected, known, onSelect }:
         <Rich text={association.title} />
       </span>
     </button>
+  );
+}
+
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+
+/** タップしたシャボン玉の説明。 */
+export function BubbleDetail({
+  problem,
+  association,
+  known,
+  onToggleKnown,
+  onClose,
+}: {
+  problem: Problem;
+  association: Association;
+  known: boolean;
+  onToggleKnown: (() => void) | undefined;
+  onClose: () => void;
+}) {
+  return (
+    <div className={`bubble-detail ${thoughtHueClass(problem, association.id)}`} onMouseDown={stop} onTouchStart={stop}>
+      <div className="bubble-detail-head">
+        <strong>
+          <Rich text={association.title} />
+        </strong>
+        <button type="button" className="close-button" aria-label="とじる" onClick={onClose}>
+          ×
+        </button>
+      </div>
+      {association.detail.trim() !== "" && (
+        <p className="card-text">
+          <Words text={association.detail} drag idPrefix={`w:bubble:${association.id}`} thoughtId={association.id} />
+        </p>
+      )}
+      {association.graph && <Graph spec={association.graph} />}
+      {onToggleKnown && (
+        <div className="card-actions">
+          <button type="button" aria-pressed={known} onClick={onToggleKnown}>
+            {known ? "✓ もう分かる" : "もう分かる"}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
