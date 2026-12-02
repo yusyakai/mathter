@@ -88,8 +88,10 @@ button { cursor: pointer; }
 .card.is-known .card-title { font-weight: 400; font-size: 0.9rem; color: var(--muted); }
 .card-actions button[aria-pressed="true"] { background: var(--combo); border-color: var(--combo-line); }
 .workspace { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
-@media (min-width: 1080px) {
-  .workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+/* 上に問題文を大きく。下を左右に分けて、左が思考ボード、右が解答ボード */
+@media (min-width: 860px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .workspace > .problem-panel { grid-column: 1 / -1; }
 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
 .panel h2 {
@@ -98,19 +100,27 @@ button { cursor: pointer; }
 }
 .count { font-weight: 400; }
 .problem-text { font-size: 1.15rem; line-height: 2.6; margin: 0 0 8px; }
-.fragment { border-radius: 6px; border-bottom: 2px solid transparent; }
-.fragment:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* 見つけた着眼点は、1つのまとまり（札）として見せる */
-.fragment.is-found {
-  display: inline-block; padding: 2px 6px; margin: 0 1px; line-height: 1.5; cursor: pointer;
-  background: var(--accent-soft); border-bottom: 2px dashed var(--accent);
+/*
+ * 着眼点は、見つける前も後も同じ大きさにする（色が付いても文がずれず、シャボン玉と重ならないように）。
+ * 見つけたあとの「札」の余白は、レイアウトに影響しない影（box-shadow）で付ける。
+ */
+.fragment {
+  position: relative; display: inline-block; line-height: 1.5; border-radius: 8px;
+  border-bottom: 3px solid transparent;
 }
+.fragment:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.fragment.is-found { cursor: pointer; background: var(--accent-soft); box-shadow: 0 0 0 5px var(--accent-soft); }
 .fragment.is-found.is-draggable { cursor: grab; touch-action: manipulation; -webkit-touch-callout: none; }
 .fragment.is-dragging { opacity: 0.35; }
-.fragment.is-active { background: var(--accent); color: var(--panel); border-bottom-style: solid; }
+.fragment.is-active { background: var(--accent); color: var(--panel); }
 .fragment.is-highlighted, .step.is-highlighted { background: var(--mark); border-color: var(--mark-line); color: var(--text); }
-.fragment.is-highlighted { border-bottom: 2px solid var(--mark-line); }
-.priority { font-size: 0.8em; margin-right: 4px; }
+.fragment.is-highlighted { border-bottom-color: var(--mark-line); box-shadow: 0 0 0 5px var(--mark); }
+/* 見る順番の丸数字は、文をずらさないように、着眼点の左上に浮かせる */
+.priority {
+  position: absolute; left: -0.6em; top: -1.05em; z-index: 3; font-size: 0.6em; line-height: 1;
+  padding: 2px 4px; border-radius: 999px; background: var(--panel); color: var(--text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); text-shadow: none;
+}
 .hint-button {
   padding: 4px 14px; min-height: 36px; margin: 0 0 12px; border: 1px solid var(--accent);
   border-radius: 18px; background: none; color: var(--accent); font-size: 0.85rem;
@@ -118,7 +128,8 @@ button { cursor: pointer; }
 .guide { color: var(--muted); font-size: 0.9rem; margin: 4px 0 12px; }
 .message { margin: 0 0 12px; padding: 6px 12px; border-radius: 8px; background: var(--accent-soft); font-size: 0.9rem; }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); overflow-x: auto; }
+/* 運べるもの（カード・ことば）の中や外側には、スクロールする枠を作らない（運ぶ位置の計算がずれるため） */
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); overflow-wrap: anywhere; }
 .card-title { font-weight: 700; display: block; }
 .card-detail { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 0.95rem; }
 .card-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
@@ -251,12 +262,7 @@ li.problem-item:hover { border-color: var(--line); }
 @media (min-width: 620px) { .quad { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 0.9rem; }
 
-/* 横3列のとき、思考ボードが長くなっても問題と解答ボードが画面に残るようにする */
-@media (min-width: 1080px) {
-  .workspace > .panel:not(.board) {
-    position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto;
-  }
-}
+
 
 .card.is-partner { outline: 3px dashed var(--mark-line); }
 .filters { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 4px; }
@@ -310,7 +316,7 @@ li.problem-item:hover { border-color: var(--line); }
   border: 1px solid var(--accent); border-radius: 17px; background: var(--accent-soft); font-size: 0.95rem;
   cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.snippet-text { min-width: 0; overflow-x: auto; }
+.snippet-text { min-width: 0; overflow-wrap: anywhere; }
 .snippet-remove {
   flex: none; width: 26px; height: 26px; padding: 0; border: none; border-radius: 50%;
   background: none; color: var(--muted); font-size: 1rem; line-height: 1;
@@ -338,7 +344,6 @@ li.problem-item:hover { border-color: var(--line); }
   border-radius: 12px; color: var(--accent); font-weight: 700; font-size: 0.95rem;
 }
 .quick-zone.is-over { background: var(--accent-soft); border-style: solid; }
-@media (min-width: 1080px) { .quick-drop { display: none; } }
 
 /* ===== ポップな見た目 ===== */
 .hue-0 { --hue: var(--h0); } .hue-1 { --hue: var(--h1); } .hue-2 { --hue: var(--h2); }
@@ -356,12 +361,14 @@ li.problem-item:hover { border-color: var(--line); }
 
 /* 見つけた着眼点は、その色の札にする */
 .fragment.is-found {
-  background: color-mix(in srgb, var(--hue, var(--accent)) 22%, var(--panel));
-  border-bottom: 3px solid var(--hue, var(--accent)); border-radius: 10px;
+  --chip: color-mix(in srgb, var(--hue, var(--accent)) 22%, var(--panel));
+  background: var(--chip); border-bottom-color: var(--hue, var(--accent));
+  box-shadow: 0 0 0 5px var(--chip), 0 3px 0 5px var(--hue, var(--accent));
 }
 .fragment.is-active {
-  background: var(--hue, var(--accent)); color: #fff; border-bottom-color: transparent;
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--hue, var(--accent)) 45%, transparent);
+  --chip: var(--hue, var(--accent));
+  color: #fff; border-bottom-color: transparent;
+  box-shadow: 0 0 0 5px var(--chip), 0 6px 14px 5px color-mix(in srgb, var(--hue, var(--accent)) 40%, transparent);
 }
 
 /* 連想のシャボン玉 */
@@ -442,7 +449,7 @@ li.problem-item:hover { border-color: var(--line); }
   animation: bubble-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 .card.cloud .card-head { border-radius: 28px; font-family: var(--round); padding: 6px 14px 6px 16px; }
-.card.cloud .card-detail { overflow-x: auto; border-top-color: color-mix(in srgb, var(--hue, var(--line)) 40%, var(--panel)); }
+.card.cloud .card-detail { border-top-color: color-mix(in srgb, var(--hue, var(--line)) 40%, var(--panel)); }
 .card.cloud.is-combination { border-width: 3px; }
 .card.cloud.is-rejected { opacity: 0.65; border-style: dashed; }
 .card.cloud.is-overlay { box-shadow: 0 10px 28px rgb(0 0 0 / 0.25); }
@@ -478,7 +485,7 @@ li.problem-item:hover { border-color: var(--line); }
 .stage-text .problem-text { text-shadow: 0 0 3px var(--panel), 0 0 3px var(--panel), 0 0 6px var(--panel); }
 .stage-lines line.is-dim { opacity: 0.2; }
 .stage .bubble {
-  position: absolute; z-index: 2; min-width: 0; min-height: 0; padding: 0.3em 0.7em;
+  position: absolute; z-index: 2; min-width: 0; min-height: 0; padding: 0.3em 0.45em;
 }
 .stage .bubble-text { max-width: none; }
 /* はじけたあとの跡。もとの場所にうすく残り、タップすると理由が出る */
@@ -502,3 +509,18 @@ li.problem-item:hover { border-color: var(--line); }
 /* 色の付いた着眼点の上では、ふちどりをしない（にじむため） */
 .stage-text .fragment.is-found { text-shadow: none; }
 .stage .bubble-text { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 問題文は大きく、行の間を広くあけて、行のすき間にもシャボン玉を置けるようにする */
+.problem-panel { padding: 20px 28px; }
+.problem-panel .stage { max-width: 1100px; margin: 0 auto 8px; padding-top: 4.6rem; }
+.problem-panel .problem-text { font-size: 1.75rem; line-height: 4; letter-spacing: 0.04em; word-spacing: 0.35em; }
+.problem-panel .guide { text-align: center; }
+.problem-panel .hint-button { display: block; margin: 0 auto 4px; }
+@media (max-width: 719px) {
+  .problem-panel { padding: 16px; }
+  .problem-panel .problem-text { font-size: 1.3rem; line-height: 4.8; }
+}
+/* シャボン玉をタップしたときの、ぷるっとした揺れ */
+.bubble.is-wiggle { animation: bubble-wiggle 0.45s ease-in-out; }
+@keyframes bubble-wiggle { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.12, 0.9); } 60% { transform: scale(0.94, 1.06); } }
+.card .katex-display, .card .katex { max-width: 100%; }

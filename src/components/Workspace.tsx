@@ -2,6 +2,7 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
+  MeasuringStrategy,
   MouseSensor,
   TouchSensor,
   pointerWithin,
@@ -35,7 +36,7 @@ import {
 } from "../thoughts";
 import type { Problem } from "../types";
 import { AnswerBoard } from "./AnswerBoard";
-import { BubbleDetail, BubbleStage, type Popped } from "./Bubbles";
+import { BubbleStage, type Popped } from "./Bubbles";
 import { Card } from "./Card";
 import { isAnswerZone, ZONE_ORDER, type DragData, type DropZone } from "./dnd";
 import { snippetHueClass, thoughtHueClass } from "./hues";
@@ -90,11 +91,11 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const [problemMessage, setProblemMessage] = useState<string | null>(null);
   const [boardMessage, setBoardMessage] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DragData | null>(null);
-  /** 説明を開いているシャボン玉 */
-  const [selectedBubble, setSelectedBubble] = useState<string | null>(null);
   /** はじけている最中のシャボン玉（少しのあいだだけ見せる） */
   const [popping, setPopping] = useState<Popped[]>([]);
   const [overAnswer, setOverAnswer] = useState(false);
+  /** 運び始めたとき、画面に見えていなかったボード（画面の下に置き場所を出す） */
+  const [hidden, setHidden] = useState<{ board: boolean; answer: boolean }>({ board: false, answer: false });
   /** 画面の下の置き場所の上にいる間は、画面を自動で送らない（落としにくくなるため） */
   const overQuick = useRef(false);
   const settings = useSettings();
@@ -233,7 +234,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
     const rejection = found.includes(a.fragmentId) ? rejectionOf(a, found) : undefined;
     return rejection && !poppingIds.has(a.id) && !board.includes(a.id) ? [{ association: a, rejection }] : [];
   });
-  const openBubble = bubbles.find((b) => b.id === selectedBubble);
+
   const cards = visibleCards(problem, board);
   const used = new Set(rows.flat().flatMap((s) => s.thoughtId ?? []));
   const judge = settings.judge && problem.skeleton.length > 0;
@@ -302,8 +303,26 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
     <DndContext
       sensors={sensors}
       collisionDetection={collision}
-      onDragStart={(e) => setDragging((e.active.data.current as DragData | undefined) ?? null)}
-      autoScroll={{ canScroll: () => !overQuick.current }}
+      // 置き場所の位置を、運んでいる間ずっと測り直す（スクロールや、雲を開いて大きさが変わっても、ずれないように）
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+      onDragStart={(e) => {
+        const data = (e.active.data.current as DragData | undefined) ?? null;
+        setDragging(data);
+        // ボードがほとんど見えていないときだけ、画面の下に置き場所を出す
+        const offscreen = (selector: string) => {
+          const r = document.querySelector(selector)?.getBoundingClientRect();
+          if (!r) return true;
+          return Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0) < 160;
+        };
+        const fromBoard = data?.kind === "card" && board.includes(data.thoughtId);
+        setHidden({
+          board: !fromBoard && offscreen(".board"),
+          // 思考ボードから運ぶときは、解答ボードが下に並ぶ（せまい画面の）ときだけ
+          answer: offscreen(".answer-panel") && (!fromBoard || window.innerWidth < 860),
+        });
+      }}
+      // 画面の端のごく近くまで運んだときだけ、自動でスクロールする（落としたい雲が逃げないように）
+      autoScroll={{ canScroll: () => !overQuick.current, threshold: { x: 0, y: 0.08 } }}
       onDragOver={(e) => {
         setOverAnswer(isAnswerZone(e.over?.data.current as DropZone | undefined));
         overQuick.current = String(e.over?.id ?? "").startsWith(QUICK);
@@ -325,8 +344,6 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             popping={popping}
             ghosts={ghosts}
             active={fragment}
-            selected={openBubble ? openBubble.id : null}
-            onSelect={setSelectedBubble}
             known={isKnown}
           >
             <ProblemText
@@ -363,15 +380,6 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             {showOrder ? "見る順番をかくす" : "見る順番を表示"}
           </button>
 
-          {openBubble && (
-            <BubbleDetail
-              problem={problem}
-              association={openBubble}
-              known={isKnown(openBubble.id)}
-              onToggleKnown={toggleKnownOf(openBubble.id)}
-              onClose={() => setSelectedBubble(null)}
-            />
-          )}
         </section>
 
         <Board empty={cards.length === 0} active={dragging?.kind === "card"}>
@@ -424,7 +432,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
           </ul>
         </Board>
 
-        <section className="panel" aria-labelledby="h-answer">
+        <section className="panel answer-panel" aria-labelledby="h-answer">
           <h2 id="h-answer">
             <span className="flow-label">
               <span className="flow-number">3</span>解答ボード
@@ -517,12 +525,12 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
         </section>
       </main>
 
-      {dragging && dragging.kind !== "snippet" && (
+      {dragging && dragging.kind !== "snippet" && (hidden.board || hidden.answer) && (
         <div className="quick-drop">
-          {dragging.kind === "card" && !board.includes(dragging.thoughtId) && (
+          {hidden.board && dragging.kind === "card" && !board.includes(dragging.thoughtId) && (
             <QuickZone id={`${QUICK}board`} zone={{ zone: "board" }} label="思考ボードへ" />
           )}
-          <QuickZone id={`${QUICK}answer`} zone={{ zone: "answer" }} label="解答ボードへ" />
+          {hidden.answer && <QuickZone id={`${QUICK}answer`} zone={{ zone: "answer" }} label="解答ボードへ" />}
         </div>
       )}
 

@@ -89,13 +89,32 @@ test("シャボン玉は押したことばのまわりに浮かび、問題文�
   }
 });
 
-test("シャボン玉をタップすると説明が開く", async ({ page }) => {
+test("シャボン玉をタップしても説明は出ず、思考ボードに運ぶと雲で説明が見られる", async ({ page }) => {
   await page.goto("/#/p/quadratic-min");
   await fragment(page, "f1").click();
   await candidate(page, "a1").click();
-  await expect(page.locator(".bubble-detail")).toContainText("頂点");
-  await page.locator(".bubble-detail .close-button").click();
-  await expect(page.locator(".bubble-detail")).toHaveCount(0);
+  await expect(page.locator(".bubble-detail, .card-detail")).toHaveCount(0);
+  await collect(page, "f1", "a1");
+  await boardCard(page, "a1").click();
+  await expect(board(page).locator('[data-thought="a1"] .card-detail')).toContainText("頂点");
+});
+
+test("ことばを押しても、見る順番を出しても、問題文の位置は動かない", async ({ page }) => {
+  await page.goto("/#/p/quadratic-min");
+  const where = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".problem-text [data-fragment]")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return [Math.round(r.x + scrollX), Math.round(r.y + scrollY)];
+      }),
+    );
+  await fragment(page, "f1").waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const before = await where();
+  for (const f of ["f4", "f1", "f3", "f2"]) await fragment(page, f).click();
+  expect(await where()).toEqual(before);
+  await page.getByText("見る順番を表示").click();
+  expect(await where()).toEqual(before);
 });
 
 test("思考ボードのカードは単語や短い文で、タップすると説明が開く", async ({ page }) => {
@@ -108,7 +127,7 @@ test("思考ボードのカードは単語や短い文で、タップすると�
   await expect(card.locator(".card-detail")).toContainText("頂点");
   // ボードに運んだ連想は、シャボン玉からは消える（説明が2か所に出ないように）
   await expect(candidate(page, "a1")).toHaveCount(0);
-  await expect(page.locator(".bubble-detail")).toHaveCount(0);
+  await expect(page.locator(".card-detail")).toHaveCount(1);
   await boardCard(page, "a1").click();
   await expect(card.locator(".card-detail")).toHaveCount(0);
 });
@@ -264,17 +283,11 @@ test("すべての内蔵の問題が、数式の誤りなく開ける", async ({
     for (let j = 0; j < fragments; j++) {
       await page.locator(".problem-text .fragment").nth(j).click();
     }
-    // はじけ終わるのを待ってから、浮かんだシャボン玉を1つずつタップして、説明とグラフを出す
+    // はじけ終わったあと、シャボン玉が浮かんでいて、数式の誤りがない
+    // （説明とグラフの中身は、ロジックのテストで全問を検査している）
     await expect(page.locator(".bubble.is-popping")).toHaveCount(0);
-    const bubbles = page.locator(".stage .bubble[data-thought]");
-    const n = await bubbles.count();
-    expect(n).toBeGreaterThan(0);
-    for (let k = 0; k < n; k++) {
-      await bubbles.nth(k).click();
-      await expect(page.locator(".bubble-detail")).toBeVisible();
-      await expect(page.locator(".katex-error")).toHaveCount(0);
-      await expect(page.locator(".graph-error")).toHaveCount(0);
-    }
+    expect(await page.locator(".stage .bubble[data-thought]").count()).toBeGreaterThan(0);
+    await expect(page.locator(".katex-error")).toHaveCount(0);
     await page.getByText("模範解答を見る").click();
     await expect(page.locator(".katex-error")).toHaveCount(0);
     await expect(page.locator(".graph-error")).toHaveCount(0);

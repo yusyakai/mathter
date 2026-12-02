@@ -40,21 +40,48 @@ function overlaps(a: Placed | Rect, b: Placed | Rect, gap: number): boolean {
 }
 
 /**
+ * 問題文の文字の四角（ブラウザが返す細かい四角）を、行ごとの四角にまとめる。
+ * 行と行のすき間にシャボン玉を置けるように、問題文全体ではなく行ごとによける。
+ */
+export function groupLines(rects: Rect[]): Rect[] {
+  const lines: Rect[] = [];
+  const sorted = rects.filter((r) => r.w > 0 && r.h > 0).sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2));
+  for (const r of sorted) {
+    const line = lines.find((l) => {
+      const overlap = Math.min(l.y + l.h, r.y + r.h) - Math.max(l.y, r.y);
+      return overlap > Math.min(l.h, r.h) / 2;
+    });
+    if (!line) {
+      lines.push({ ...r });
+      continue;
+    }
+    const x = Math.min(line.x, r.x);
+    const y = Math.min(line.y, r.y);
+    line.w = Math.max(line.x + line.w, r.x + r.w) - x;
+    line.h = Math.max(line.y + line.h, r.y + r.h) - y;
+    line.x = x;
+    line.y = y;
+  }
+  return lines;
+}
+
+/**
  * まだ場所のないシャボン玉を、順番に置いていく。
- * - 問題文（text）には重ねない
+ * - 問題文の行（lines）には重ねない（行のすき間には置ける）
  * - すでに置いたシャボン玉にも重ねない（fixed はそのまま）
  * - 舞台の幅（width）からはみ出さない。上は 0 より下
  * - ことばの中心に、できるだけ近い所を選ぶ
  */
 export function placeBubbles(
   width: number,
-  text: Rect,
+  lines: Rect[],
   items: Item[],
   fixed: Record<string, Placed>,
 ): Record<string, Placed> {
   const result: Record<string, Placed> = { ...fixed };
   const taken = Object.values(fixed);
-  const bottomLimit = text.y + text.h + 1200;
+  const textBottom = Math.max(0, ...lines.map((l) => l.y + l.h));
+  const bottomLimit = textBottom + 1200;
   for (const item of items) {
     if (result[item.id]) continue;
     const ax = item.anchor.x + item.anchor.w / 2;
@@ -71,7 +98,7 @@ export function placeBubbles(
         // 横に離れるより、縦に離れるほうを少し軽くする（ことばの真上・真下に浮かびやすく）
         const score = Math.hypot(dx * 1.2, dy);
         if (score >= bestScore) continue;
-        if (overlaps(box, text, 4)) continue;
+        if (lines.some((l) => overlaps(box, l, 4))) continue;
         if (taken.some((t) => overlaps(box, t, GAP))) continue;
         best = box;
         bestScore = score;
@@ -82,7 +109,7 @@ export function placeBubbles(
       best ??
       ({
         x: 0,
-        y: Math.max(text.y + text.h, ...taken.map((t) => t.y + t.h)) + GAP,
+        y: Math.max(textBottom, ...taken.map((t) => t.y + t.h)) + GAP,
         w: item.w,
         h: item.h,
       } as Placed);
@@ -96,14 +123,14 @@ export function placeBubbles(
 export function bubbleSize(length: number, rem: number): { w: number; h: number } {
   // 太い丸文字なので、1字を少し広めに見積もる
   const glyph = 1.08 * rem;
-  if (length <= 3) return { w: 5 * rem, h: 5 * rem };
+  if (length <= 3) return { w: 4.4 * rem, h: 4.4 * rem };
   const maxText = 8.6 * rem;
   const textWidth = Math.min(maxText, length * glyph);
   const lines = Math.ceil((length * glyph) / maxText);
-  return { w: textWidth + 2.6 * rem, h: Math.max(4.2 * rem, lines * 1.4 * glyph + 2.4 * rem) };
+  return { w: textWidth + 2.4 * rem, h: Math.max(3.8 * rem, lines * 1.4 * glyph + 2 * rem) };
 }
 
 /** 舞台の高さ。問題文とすべてのシャボン玉が入るように。 */
-export function stageHeight(text: Rect, placed: Placed[]): number {
-  return Math.max(text.y + text.h, ...placed.map((p) => p.y + p.h)) + 12;
+export function stageHeight(lines: Rect[], placed: Placed[]): number {
+  return Math.max(0, ...lines.map((l) => l.y + l.h), ...placed.map((p) => p.y + p.h)) + 12;
 }

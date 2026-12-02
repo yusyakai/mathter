@@ -6,16 +6,13 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
-  type SyntheticEvent,
 } from "react";
-import { bubbleSize, placeBubbles, stageHeight, type Placed, type Rect } from "../bubbleLayout";
+import { bubbleSize, groupLines, placeBubbles, stageHeight, type Placed, type Rect } from "../bubbleLayout";
 import { displayLength } from "../editor/draft";
 import type { Association, Problem, Rejection } from "../types";
 import type { DragData } from "./dnd";
-import { Graph } from "./Graph";
 import { thoughtHueClass } from "./hues";
 import { Rich } from "./Rich";
-import { Words } from "./Words";
 
 export interface Popped {
   association: Association;
@@ -34,8 +31,6 @@ interface StageProps {
   ghosts: Popped[];
   /** 最後にタップした着眼点。その連想は濃く、ほかは少しうすく */
   active: string | null;
-  selected: string | null;
-  onSelect: (id: string | null) => void;
   known: (id: string) => boolean;
   /** 問題文（ProblemText） */
   children: ReactNode;
@@ -53,8 +48,6 @@ export function BubbleStage({
   popping,
   ghosts,
   active,
-  selected,
-  onSelect,
   known,
   children,
 }: StageProps) {
@@ -63,7 +56,8 @@ export function BubbleStage({
   const [layout, setLayout] = useState<{
     pos: Record<string, Placed>;
     anchors: Record<string, Rect>;
-    text: Rect;
+    lines: Rect[];
+    width: number;
   } | null>(null);
   const [tick, setTick] = useState(0);
   const [ghostOpen, setGhostOpen] = useState<string | null>(null);
@@ -101,6 +95,10 @@ export function BubbleStage({
     const s = stage.getBoundingClientRect();
     const rel = (r: DOMRect): Rect => ({ x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height });
     const text = rel(textEl.getBoundingClientRect());
+    // 問題文を行ごとの四角にする（行のすき間にもシャボン玉を置けるように）
+    const range = document.createRange();
+    range.selectNodeContents(textEl);
+    const lines = groupLines([...range.getClientRects()].map(rel));
     const anchors: Record<string, Rect> = {};
     for (const f of found) {
       const el = stage.querySelector(`[data-fragment="${f}"]`);
@@ -112,17 +110,16 @@ export function BubbleStage({
     const items = problem.associations
       .filter((a) => ids.includes(a.id) && anchors[a.fragmentId])
       .map((a) => ({ id: a.id, anchor: anchors[a.fragmentId], ...bubbleSize(displayLength(a.title), rem) }));
-    const pos = placeBubbles(s.width, text, items, fixed.current.pos);
+    const pos = placeBubbles(s.width, lines, items, fixed.current.pos);
     fixed.current.pos = pos;
-    setLayout((old) =>
-      old && JSON.stringify(old) === JSON.stringify({ pos, anchors, text }) ? old : { pos, anchors, text },
-    );
+    const next = { pos, anchors, lines, width: s.width };
+    setLayout((old) => (old && JSON.stringify(old) === JSON.stringify(next) ? old : next));
     // ids は idsKey で見張る
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick, idsKey, problem]);
 
   const pos = layout?.pos ?? {};
-  const height = layout ? stageHeight(layout.text, Object.values(pos)) : undefined;
+  const height = layout ? stageHeight(layout.lines, Object.values(pos)) : undefined;
   const byId = new Map(problem.associations.map((a) => [a.id, a]));
   const ghostOf = new Map(ghosts.map((g) => [g.association.id, g]));
 
@@ -168,9 +165,7 @@ export function BubbleStage({
             box={p}
             index={i}
             dim={active !== null && a.fragmentId !== active}
-            selected={a.id === selected}
             known={known(a.id)}
-            onSelect={() => onSelect(a.id === selected ? null : a.id)}
           />
         );
       })}
@@ -214,9 +209,9 @@ export function BubbleStage({
               <span
                 className={`ghost-reason ${thoughtHueClass(problem, a.id)}`}
                 style={{
-                  left: Math.max(0, Math.min(p.x + p.w / 2 - 120, (layout?.text.w ?? 240) - 240)),
+                  left: Math.max(0, Math.min(p.x + p.w / 2 - 120, (layout?.width ?? 240) - 240)),
                   // 問題文にかぶらないように、跡が問題文より上なら吹き出しも上に、下なら下に出す
-                  ...(layout && p.y + p.h <= layout.text.y
+                  ...(layout && p.y + p.h <= Math.min(...layout.lines.map((l) => l.y))
                     ? { top: p.y - 6, transform: "translateY(-100%)" }
                     : { top: p.y + p.h + 6 }),
                 }}
@@ -242,13 +237,15 @@ interface BubbleProps {
   box: Placed;
   index: number;
   dim: boolean;
-  selected: boolean;
   known: boolean;
-  onSelect: () => void;
 }
 
-/** シャボン玉1つ。タップで説明が開き、つかむと思考ボードや解答ボードへ運べる。 */
-function Bubble({ problem, association, box, index, dim, selected, known, onSelect }: BubbleProps) {
+/**
+ * シャボン玉1つ。つかむと思考ボードや解答ボードへ運べる。
+ * タップしても説明は出さない（説明は、思考ボードに置いた雲で見る）。ぷるっと揺れるだけ。
+ */
+function Bubble({ problem, association, box, index, dim, known }: BubbleProps) {
+  const [wiggle, setWiggle] = useState(false);
   const data: DragData = { kind: "card", thoughtId: association.id };
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
     id: `bubble:${association.id}`,
@@ -267,61 +264,20 @@ function Bubble({ problem, association, box, index, dim, selected, known, onSele
         "bubble",
         thoughtHueClass(problem, association.id),
         dim ? "is-dim" : "",
-        selected ? "is-selected" : "",
+        wiggle ? "is-wiggle" : "",
         known ? "is-known" : "",
         isDragging ? "is-dragging" : "",
       ].join(" ")}
       {...attributes}
       {...listeners}
-      aria-pressed={selected}
-      onClick={onSelect}
+      onClick={() => {
+        setWiggle(true);
+        window.setTimeout(() => setWiggle(false), 500);
+      }}
     >
       <span className="bubble-text">
         <Rich text={association.title} />
       </span>
     </button>
-  );
-}
-
-const stop = (e: SyntheticEvent) => e.stopPropagation();
-
-/** タップしたシャボン玉の説明。 */
-export function BubbleDetail({
-  problem,
-  association,
-  known,
-  onToggleKnown,
-  onClose,
-}: {
-  problem: Problem;
-  association: Association;
-  known: boolean;
-  onToggleKnown: (() => void) | undefined;
-  onClose: () => void;
-}) {
-  return (
-    <div className={`bubble-detail ${thoughtHueClass(problem, association.id)}`} onMouseDown={stop} onTouchStart={stop}>
-      <div className="bubble-detail-head">
-        <strong>
-          <Rich text={association.title} />
-        </strong>
-        <button type="button" className="close-button" aria-label="とじる" onClick={onClose}>
-          ×
-        </button>
-      </div>
-      {association.detail.trim() !== "" && (
-        <p className="card-text">
-          <Words text={association.detail} drag idPrefix={`w:bubble:${association.id}`} thoughtId={association.id} />
-        </p>
-      )}
-      {association.graph && <Graph spec={association.graph} />}
-      {onToggleKnown && (
-        <div className="card-actions">
-          <button type="button" aria-pressed={known} onClick={onToggleKnown}>
-            {known ? "✓ もう分かる" : "もう分かる"}
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

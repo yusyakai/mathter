@@ -2,7 +2,11 @@ import type { Locator, Page } from "@playwright/test";
 
 /** マウスでつかんで運ぶ。dnd-kit は少し動かしてからでないと掴んだ扱いにならない。 */
 export async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
+  // 運ぶものと運ぶ先の、まん中が画面の中ほどに来るようにスクロールする
   await from.scrollIntoViewIfNeeded();
+  const f = (await from.boundingBox())!;
+  const t = (await to.boundingBox())!;
+  await page.evaluate((mid) => window.scrollBy(0, mid - window.innerHeight / 2), (f.y + f.height / 2 + t.y + t.height / 2) / 2);
   const a = (await from.boundingBox())!;
   await page.mouse.move(a.x + Math.min(12, a.width / 2), a.y + a.height / 2);
   await page.mouse.down();

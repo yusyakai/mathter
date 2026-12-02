@@ -12,6 +12,7 @@ test("考えに付いたグラフが出て、スライダーで動かしても�
 
   const before = await graph.locator("path.graph-curve").last().getAttribute("d");
   const slider = graph.locator("input[type=range]");
+  await slider.scrollIntoViewIfNeeded();
   const box = (await slider.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
