@@ -108,6 +108,41 @@ test("模範の骨組みがなくても試せる。その問題では「配置�
   await expect(page.getByText("配置を確かめる")).toHaveCount(0);
 });
 
+test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出て、遠いものは消える", async ({ page }) => {
+  await page.goto("/#/edit");
+  await page.getByText("新しい問題を作る").click();
+  await page.getByPlaceholder("例：文字を含む2次関数の最小値").fill("2次関数の最小値");
+  await page.getByPlaceholder("例：数学Ⅰ 2次関数").fill("数学Ⅰ 2次関数");
+  const text = "2次関数 $y=x^2+2x$ の 最小値 を求めよ。";
+  const area = step(page, 2).locator("textarea");
+  await area.fill(text);
+  for (const part of ["2次関数", "最小値"]) {
+    const start = text.indexOf(part);
+    await area.evaluate(
+      (el, [s, e]) => {
+        (el as HTMLTextAreaElement).focus();
+        (el as HTMLTextAreaElement).setSelectionRange(s, e);
+      },
+      [start, start + part.length],
+    );
+    await page.getByText("選んだ部分を着眼点にする").click();
+  }
+  // 選んだ文字から、辞書のことばが自動で選ばれ、辞書の連想が一覧に出る
+  const s3 = step(page, 3);
+  await expect(s3.locator(".block").nth(1).locator("select").first()).toHaveValue("t-minmax");
+  await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("微分");
+  await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("を見つけると消える");
+  // 模範解答だけ入れれば試せる（連想は手で書いていない）
+  await step(page, 6).getByText("＋ 行を足す").click();
+  await step(page, 6).locator("textarea").first().fill("$y=(x+1)^2-1$ より、$x=-1$ で最小値 $-1$");
+  await expect(page.locator(".editor-bar")).toContainText("この問題は試せます");
+  await page.locator(".editor-bar a.primary").click();
+  await fragment(page, "f2").click();
+  await expect(page.locator('.stage [data-thought="L:f2:lx-diff"]')).toBeVisible();
+  await fragment(page, "f1").click();
+  await expect(page.locator('[data-ghost="L:f2:lx-diff"]')).toBeVisible();
+});
+
 test("長い連想には、直さなくてもよい注意が出る", async ({ page }) => {
   await author(page);
   const s3 = step(page, 3);
@@ -123,10 +158,10 @@ test("長い連想には、直さなくてもよい注意が出る", async ({ pa
 test("新しい型を作ると、連想ノートに貯まる", async ({ page }) => {
   await author(page);
   const block = step(page, 3).locator(".block").nth(1);
-  await block.locator("select").selectOption("__new");
+  await block.locator(".item select").first().selectOption("__new");
   await block.getByPlaceholder("例：「接する」").fill("「自然数」");
   await block.getByText("この型を作る").click();
-  await expect(block.locator("select")).not.toHaveValue("");
+  await expect(block.locator(".item select").first()).not.toHaveValue("");
 
   await page.locator(".editor-bar a.primary").click();
   await fragment(page, "f2").click();

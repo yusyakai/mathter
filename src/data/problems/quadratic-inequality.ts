@@ -30,11 +30,13 @@ export const inequality: Problem = {
   "fragments": [
     {
       "id": "f1",
-      "priority": 1
+      "priority": 1,
+      "term": "t-ineq"
     },
     {
       "id": "f2",
-      "priority": 2
+      "priority": 2,
+      "term": "t-quad"
     },
     {
       "id": "f3",

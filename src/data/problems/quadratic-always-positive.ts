@@ -34,7 +34,8 @@ export const alwaysPositive: Problem = {
     },
     {
       "id": "f2",
-      "priority": 2
+      "priority": 2,
+      "term": "t-ineq"
     },
     {
       "id": "f3",

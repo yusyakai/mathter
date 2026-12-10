@@ -22,6 +22,10 @@ describe("AIの下書き", () => {
       );
     expect(byText(made)).toEqual(byText(p));
     expect(made.skeleton.length).toBe(p.skeleton.length);
+    // 辞書のことばのひも付けも戻る
+    const termsOf = (q: typeof p) =>
+      [...q.fragments].sort((x, y) => x.priority - y.priority).map((f) => f.term ?? null);
+    expect(termsOf(made)).toEqual(termsOf(p));
     expect(made.solution.length).toBe(p.solution.length);
   });
 
@@ -29,6 +33,8 @@ describe("AIの下書き", () => {
     const prompt = buildPrompt("$x^2=4$ を解け。", "", patterns, problems[0]);
     expect(prompt).toContain("$x^2=4$ を解け。");
     expect(prompt).toContain("complete-square");
+    expect(prompt).toContain("t-minmax");
+    expect(prompt).toContain("微分");
     expect(prompt).toContain('"skeleton"');
     expect(prompt).not.toContain("参考にする解答");
   });

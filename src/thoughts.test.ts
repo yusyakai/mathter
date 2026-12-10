@@ -95,20 +95,21 @@ describe("連想の型", () => {
 
 describe("はじけて消える連想", () => {
   const p = problems.find((x) => x.id === "quadratic-min")!;
-  const x1 = p.associations.find((a) => a.id === "x1")!;
+  // 因数分解（「y=x^2-2ax+3」からの連想）は、「最小値」を見つけると消える
+  const x5 = p.associations.find((a) => a.id === "x5")!;
   it("消す着眼点を見つけると、理由が返る", () => {
-    expect(rejectionOf(x1, ["f4"])).toBeUndefined();
-    expect(rejectionOf(x1, ["f4", "f1"])?.reason).toContain("平方完成");
+    expect(rejectionOf(x5, ["f2"])).toBeUndefined();
+    expect(rejectionOf(x5, ["f2", "f4"])?.reason).toContain("平方完成");
   });
   it("消える連想を組み合わせに使うと、検査で見つかる", () => {
-    const bad = { ...p, combinations: [...p.combinations, { id: "cz", from: ["x1", "a2"] as [string, string], title: "z", detail: "" }] };
+    const bad = { ...p, combinations: [...p.combinations, { id: "cz", from: ["x5", "a2"] as [string, string], title: "z", detail: "" }] };
     expect(validateProblem(bad).some((e) => e.includes("消える連想"))).toBe(true);
   });
   it("自分の着眼点では消せない", () => {
     const bad = {
       ...p,
       associations: p.associations.map((a) =>
-        a.id === "x1" ? { ...a, rejectedBy: [{ fragmentId: "f4", reason: "x" }] } : a,
+        a.id === "x5" ? { ...a, rejectedBy: [{ fragmentId: "f2", reason: "x" }] } : a,
       ),
     };
     expect(validateProblem(bad).some((e) => e.includes("自分の着眼点"))).toBe(true);

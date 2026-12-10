@@ -33,15 +33,18 @@ export const tangent: Problem = {
   "fragments": [
     {
       "id": "f2",
-      "priority": 1
+      "priority": 1,
+      "term": "t-tangent"
     },
     {
       "id": "f3",
-      "priority": 2
+      "priority": 2,
+      "term": "t-param"
     },
     {
       "id": "f1",
-      "priority": 3
+      "priority": 3,
+      "term": "t-quad"
     }
   ],
   "associations": [
@@ -72,18 +75,6 @@ export const tangent: Problem = {
       "patternId": "condition-equation",
       "title": "$k$ の方程式にする",
       "detail": "求めるのは $k$。「接する」という条件を、$k$ だけの式に直せば解ける。"
-    },
-    {
-      "id": "x1",
-      "fragmentId": "f2",
-      "title": "微分",
-      "detail": "接線の傾きを求める道具。",
-      "rejectedBy": [
-        {
-          "fragmentId": "f1",
-          "reason": "2次関数のグラフが $x$ 軸と接するかは、判別式 $D=0$ で分かる。微分はいらない。"
-        }
-      ]
     },
     {
       "id": "x2",

@@ -1,5 +1,6 @@
 import katex from "katex";
 import { prepare } from "../graph/spec";
+import { suggestTerm } from "../lexicon";
 import { MAX_ASSOCIATIONS, sourcesOf, validateProblem } from "../thoughts";
 import { mathRanges } from "../words";
 import type {
@@ -16,6 +17,8 @@ export interface Mark {
   id: string;
   start: number;
   end: number;
+  /** 連想辞書のことば（あれば辞書の連想が自動で出る） */
+  term?: string;
 }
 
 /**
@@ -62,7 +65,7 @@ export function toProblem(d: Draft): Problem {
     title: d.title,
     unit: d.unit,
     segments,
-    fragments: d.marks.map((m, i) => ({ id: m.id, priority: i + 1 })),
+    fragments: d.marks.map((m, i) => ({ id: m.id, priority: i + 1, ...(m.term ? { term: m.term } : {}) })),
     associations: d.associations,
     combinations: d.combinations,
     skeleton: d.skeleton,
@@ -75,7 +78,13 @@ export function fromProblem(p: Problem): Draft {
   let at = 0;
   for (const s of p.segments) {
     if (s.fragmentId) {
-      positions.set(s.fragmentId, { id: s.fragmentId, start: at, end: at + s.text.length });
+      const term = p.fragments.find((f) => f.id === s.fragmentId)?.term;
+      positions.set(s.fragmentId, {
+        id: s.fragmentId,
+        start: at,
+        end: at + s.text.length,
+        ...(term ? { term } : {}),
+      });
     }
     at += s.text.length;
   }
@@ -127,7 +136,9 @@ export function addMark(d: Draft, start: number, end: number): { draft: Draft } 
     return { error: "すでにある着眼点と重なっています。重ならない部分を選んでください。" };
   }
   const id = nextId("f", d.marks.map((m) => m.id));
-  return { draft: { ...d, marks: [...d.marks, { id, ...range }] } };
+  // 選んだ文字が辞書のことばにあたれば、ひも付けておく（あとで変えられる）
+  const term = suggestTerm(d.text.slice(range.start, range.end));
+  return { draft: { ...d, marks: [...d.marks, { id, ...range, ...(term ? { term } : {}) }] } };
 }
 
 /** 考え（連想・組み合わせ）を消し、それを参照している所からも外す。 */
@@ -209,7 +220,7 @@ export function editText(d: Draft, text: string): Draft {
     } else {
       end = a;
     }
-    if (end > start) marks.push({ id: m.id, start, end });
+    if (end > start) marks.push({ ...m, start, end });
     else removed.push(m.id);
   }
   next.marks = marks;
@@ -299,7 +310,9 @@ export function issues(d: Draft): Issue[] {
 
   for (const m of d.marks) {
     const mine = d.associations.filter((a) => a.fragmentId === m.id);
-    if (mine.length === 0) add("marks", `着眼点「${markText(m.id)}」に、連想を1つ以上入れてください。`);
+    if (mine.length === 0 && !m.term) {
+      add("marks", `着眼点「${markText(m.id)}」に、連想を1つ以上入れるか、連想辞書のことばを選んでください。`);
+    }
     if (mine.length > MAX_ASSOCIATIONS) {
       add("marks", `着眼点「${markText(m.id)}」の連想は${MAX_ASSOCIATIONS}つまでです。`);
     }

@@ -30,7 +30,8 @@ export const wordArea: Problem = {
   "fragments": [
     {
       "id": "f3",
-      "priority": 1
+      "priority": 1,
+      "term": "t-minmax"
     },
     {
       "id": "f2",

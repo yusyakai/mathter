@@ -33,7 +33,8 @@ export const threePoints: Problem = {
   "fragments": [
     {
       "id": "f1",
-      "priority": 1
+      "priority": 1,
+      "term": "t-three"
     },
     {
       "id": "f3",

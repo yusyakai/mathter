@@ -30,15 +30,18 @@ export const amgmMin: Problem = {
   "fragments": [
     {
       "id": "f3",
-      "priority": 1
+      "priority": 1,
+      "term": "t-minmax"
     },
     {
       "id": "f2",
-      "priority": 2
+      "priority": 2,
+      "term": "t-sumprod"
     },
     {
       "id": "f1",
-      "priority": 3
+      "priority": 3,
+      "term": "t-positive"
     }
   ],
   "associations": [
@@ -62,30 +65,6 @@ export const amgmMin: Problem = {
       "fragmentId": "f3",
       "title": "等号成立を確かめる",
       "detail": "$\\ge 4$ が示せても、実際に $4$ になる $x$ がなければ最小値とは言えない。等号が成り立つ $x$ があるかを確かめる。"
-    },
-    {
-      "id": "x1",
-      "fragmentId": "f3",
-      "title": "平方完成",
-      "detail": "2次関数の頂点を調べる方法。",
-      "rejectedBy": [
-        {
-          "fragmentId": "f2",
-          "reason": "$x+\\dfrac{4}{x}$ は2次関数ではないので、平方完成は使えない。"
-        }
-      ]
-    },
-    {
-      "id": "x2",
-      "fragmentId": "f3",
-      "title": "微分",
-      "detail": "関数の最小を調べる道具。",
-      "rejectedBy": [
-        {
-          "fragmentId": "f1",
-          "reason": "$x>0$ で和と積の形なので、相加平均・相乗平均で足りる。"
-        }
-      ]
     },
     {
       "id": "x3",

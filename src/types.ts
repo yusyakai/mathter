@@ -71,6 +71,8 @@ export interface SolutionStep {
 export interface Fragment {
   id: string;
   priority: number;
+  /** この着眼点が、連想辞書のどのことばにあたるか（`src/data/lexicon.ts`）。あれば辞書の連想が自動で出る */
+  term?: string;
 }
 
 /**
@@ -108,4 +110,41 @@ export interface Pattern {
   /** 何を連想するか */
   idea: RichText;
   detail: RichText;
+}
+
+/**
+ * 連想辞書の「近さ」。軸ごとに −1〜1 の数で、正なら近い、負なら遠い。
+ * 生成AIがことばを多次元の向きで表すのにならい、ここでは先生が読める軸だけを使う。
+ */
+export type Vector = Record<string, number>;
+
+/** 近さをはかる軸（例：最大・最小、2次関数、微分）。 */
+export interface Axis {
+  id: string;
+  label: string;
+}
+
+/** 連想辞書のことば（例：「最大値・最小値」）。問題文の着眼点をこれにひも付ける。 */
+export interface Term {
+  id: string;
+  label: string;
+  /** 問題文の中でこのことばだと見分けるための書き方（例：「最小値」「最大値」） */
+  aliases: string[];
+  /** このことばが、どの軸に近いか */
+  vector: Vector;
+}
+
+/** 連想辞書の連想1つ。ことばに付いていて、その問題の着眼点との近さで出したり消したりする。 */
+export interface LexEntry {
+  id: string;
+  term: string;
+  title: RichText;
+  detail: RichText;
+  vector: Vector;
+  /** 遠い軸ごとの、消える理由（例：quad → 「2次関数なら平方完成で足りる」） */
+  reasons?: Record<string, RichText>;
+  /** 生徒が思い浮かべやすいので、問題と遠くても一度は出す（そして、はじけさせる） */
+  common?: boolean;
+  patternId?: string;
+  graph?: GraphSpec;
 }

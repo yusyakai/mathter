@@ -101,7 +101,9 @@ export function validateProblem(problem: Problem): string[] {
   }
   for (const f of fragmentIds) {
     const n = problem.associations.filter((a) => a.fragmentId === f).length;
-    if (n < 1 || n > MAX_ASSOCIATIONS) {
+    // 連想辞書のことばにひも付いた着眼点は、手で書く連想がなくてもよい
+    const termed = problem.fragments.some((x) => x.id === f && x.term);
+    if ((n < 1 && !termed) || n > MAX_ASSOCIATIONS) {
       errors.push(`着眼点 ${f} の連想は1〜${MAX_ASSOCIATIONS}個にする（現在 ${n}）`);
     }
   }

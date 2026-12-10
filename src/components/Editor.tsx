@@ -19,6 +19,8 @@ import {
   saveCustomPattern,
   useCustomPatterns,
 } from "../library";
+import { terms } from "../data/lexicon";
+import { expandProblem, isLexId } from "../lexicon";
 import { MAX_ASSOCIATIONS, sourcesOf } from "../thoughts";
 import type { Problem } from "../types";
 import { GraphEditor } from "./GraphEditor";
@@ -52,6 +54,8 @@ export function Editor({ problem }: { problem: Problem }) {
   useEffect(() => saveCustom(toProblem(draft)), [draft]);
 
   const built = useMemo(() => toProblem(draft), [draft]);
+  // 連想辞書から自動で足される連想（着眼点ごとに見せる）
+  const expanded = useMemo(() => expandProblem(built), [built]);
   const list = useMemo(() => issues(draft), [draft]);
   const blocking = list.filter((x) => x.blocking);
   const thoughts = [...draft.associations, ...draft.combinations];
@@ -192,7 +196,7 @@ export function Editor({ problem }: { problem: Problem }) {
 
       <Step number={3} title="着眼点ごとの連想">
         <p className="guide">
-          上から順に「見る順番」になります。それぞれの着眼点に、生徒が思い浮かべそうな連想を入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
+          上から順に「見る順番」になります。着眼点が連想辞書のことば（「最小値」「2次関数」など）にあたるときは、ことばを選ぶだけで、辞書の連想が自動で出ます（<a href="#/lexicon">連想辞書を見る</a>）。辞書にない、この問題だけの連想は、ここに入れます（合わせて{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
           思い浮かびやすいけれど実は使わない連想には、「消える着眼点」を付けます。生徒がその着眼点を見つけると、シャボン玉がはじけて理由が出ます（例：「最小値」→「微分」は、「2次関数」を見つけると消える）。
         </p>
         {draft.marks.length === 0 && <p className="guide">まだ着眼点がありません。2 で作ってください。</p>}
@@ -218,6 +222,53 @@ export function Editor({ problem }: { problem: Problem }) {
                   }}
                 />
               </div>
+              <label className="field">
+                <span className="field-label">連想辞書のことば（選ぶと、辞書の連想が自動で出る）</span>
+                <select
+                  value={m.term ?? ""}
+                  onChange={(e) =>
+                    update((d) => ({
+                      ...d,
+                      marks: d.marks.map((x) =>
+                        x.id === m.id ? { ...x, term: e.target.value === "" ? undefined : e.target.value } : x,
+                      ),
+                    }))
+                  }
+                >
+                  <option value="">辞書を使わない</option>
+                  {terms.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {m.term && (
+                <div className="lex-preview">
+                  <span className="field-label">辞書から自動で出る連想</span>
+                  {expanded.associations.filter((a) => a.fragmentId === m.id && isLexId(a.id)).length === 0 ? (
+                    <p className="guide">この問題では、足される連想はありません（手で書いた連想と同じものは出しません）。</p>
+                  ) : (
+                    <ul className="lex-list">
+                      {expanded.associations
+                        .filter((a) => a.fragmentId === m.id && isLexId(a.id))
+                        .map((a) => (
+                          <li key={a.id}>
+                            <span className="lex-chip">
+                              <Rich text={a.title} />
+                            </span>
+                            {a.rejectedBy?.map((r) => (
+                              <span key={r.fragmentId} className="lex-far">
+                                「<Rich text={markText(r.fragmentId)} />」を見つけると消える：<Rich text={r.reason} />
+                              </span>
+                            ))}
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {m.term && mine.length > 0 && <div className="field-label">この問題だけの連想</div>}
               {mine.map((a) => {
                 const set = (patch: Partial<typeof a>) =>
                   update((d) => ({

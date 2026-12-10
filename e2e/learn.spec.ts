@@ -14,6 +14,14 @@ import {
   turnOnJudge,
 } from "./helpers";
 
+test("連想辞書のページで、ことばごとの連想と近さが見られる", async ({ page }) => {
+  await page.goto("/#/edit");
+  await page.getByRole("link", { name: "連想辞書" }).first().click();
+  const term = page.locator(".lex-term", { hasText: "最大値・最小値" });
+  await expect(term.locator(".lex-entry", { hasText: "微分" })).toContainText("平方完成で頂点が分かる");
+  await expect(term.locator(".lex-entry", { hasText: "微分" }).locator(".is-far")).not.toHaveCount(0);
+});
+
 test("問題一覧から問題を開ける", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".problem-item")).toHaveCount(11);
@@ -41,36 +49,36 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、ほ�
 }) => {
   await page.goto("/#/p/quadratic-min");
   await fragment(page, "f4").click(); // 最小値
-  await expect(candidate(page, "x1")).toHaveText("微分");
-  await expect(candidate(page, "x2")).toHaveText("存在しない");
+  await expect(candidate(page, "L:f4:lx-diff")).toHaveText("微分");
+  await expect(candidate(page, "L:f4:lx-none")).toHaveText("存在しない");
   await expect(candidate(page, "a6")).toBeVisible();
 
   const before = await candidate(page, "a6").boundingBox();
   await fragment(page, "f1").click(); // 2次関数
-  await expect(candidate(page, "x1")).toHaveCount(0);
+  await expect(candidate(page, "L:f4:lx-diff")).toHaveCount(0);
   // 2次関数からの連想のうち、最小値を見つけた時点でいらない「解の公式」は、出てすぐはじける
-  await expect(candidate(page, "x4")).toHaveCount(0);
+  await expect(candidate(page, "L:f1:lx-formula")).toHaveCount(0);
   await expect(candidate(page, "a1")).toHaveText("平方完成");
   // 消えたことは文章では出さず、もとの場所にうすい跡が残る。ほかのシャボン玉は動かない
   await expect(page.locator(".problem-panel .message")).toHaveCount(0);
-  await expect(page.locator('[data-ghost="x1"]')).toBeVisible();
+  await expect(page.locator('[data-ghost="L:f4:lx-diff"]')).toBeVisible();
   expect(await candidate(page, "a6").boundingBox()).toEqual(before);
 
   // 跡をタップすると理由が出て、ほかの所をタップすると閉じる
-  await page.locator('[data-ghost="x1"]').click();
+  await page.locator('[data-ghost="L:f4:lx-diff"]').click();
   await expect(page.locator(".ghost-reason")).toContainText("平方完成で頂点が分かる");
   await page.locator(".problem-panel .guide").click();
   await expect(page.locator(".ghost-reason")).toHaveCount(0);
-  await page.locator('[data-ghost="x1"]').click();
+  await page.locator('[data-ghost="L:f4:lx-diff"]').click();
   await page.locator(".ghost-reason").click();
   await expect(page.locator(".ghost-reason")).toHaveCount(0);
 
   // 思考ボードに置いたあとで「いらない」と分かった連想は、勝手には消さず、印を付ける
-  await collect(page, "f4", "x2");
+  await collect(page, "f4", "L:f4:lx-none");
   await fragment(page, "f3").click(); // 定義域
-  const cloud = board(page).locator('[data-thought="x2"]');
+  const cloud = board(page).locator('[data-thought="L:f4:lx-none"]');
   await expect(cloud).toContainText("いらないかも");
-  await boardCard(page, "x2").click();
+  await boardCard(page, "L:f4:lx-none").click();
   await expect(cloud.locator(".rejected-note")).toContainText("最小値は必ずある");
 });
 

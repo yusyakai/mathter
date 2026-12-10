@@ -33,7 +33,8 @@ export const vertexPoint: Problem = {
   "fragments": [
     {
       "id": "f1",
-      "priority": 1
+      "priority": 1,
+      "term": "t-vertex"
     },
     {
       "id": "f2",
@@ -41,7 +42,8 @@ export const vertexPoint: Problem = {
     },
     {
       "id": "f3",
-      "priority": 3
+      "priority": 3,
+      "term": "t-find"
     }
   ],
   "associations": [
@@ -65,18 +67,6 @@ export const vertexPoint: Problem = {
       "patternId": "set-unknown",
       "title": "係数を文字でおく",
       "detail": "式を求める問題では、分からない係数を文字でおく。文字が少なくなる形を選ぶ。条件の数だけ文字が決まる。"
-    },
-    {
-      "id": "x1",
-      "fragmentId": "f3",
-      "title": "$y=ax^2+bx+c$ とおく",
-      "detail": "2次関数の一般形。文字が3つある。",
-      "rejectedBy": [
-        {
-          "fragmentId": "f1",
-          "reason": "頂点が分かっているので、文字が少ない $y=a(x-p)^2+q$ の形のほうが楽。"
-        }
-      ]
     },
     {
       "id": "x2",

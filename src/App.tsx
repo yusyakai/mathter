@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Editor } from "./components/Editor";
+import { LexiconPage } from "./components/LexiconPage";
 import { MyProblems } from "./components/MyProblems";
 import { Notebook } from "./components/Notebook";
 import { ProblemList } from "./components/ProblemList";
@@ -44,6 +45,7 @@ export function App() {
   const isNote = hash === "#/note";
   const isEdit = hash.startsWith("#/edit");
   const isSettings = hash === "#/settings";
+  const isLexicon = hash === "#/lexicon";
   const editing = hash.startsWith("#/edit/")
     ? custom.find((p) => p.id === decodeURIComponent(hash.slice(7)))
     : undefined;
@@ -55,13 +57,13 @@ export function App() {
           <a href="#/">mathter</a>
         </h1>
         <nav className="nav">
-          <a href="#/" aria-current={!problem && !isNote && !isEdit && !isSettings ? "page" : undefined}>
+          <a href="#/" aria-current={!problem && !isNote && !isEdit && !isSettings && !isLexicon ? "page" : undefined}>
             問題
           </a>
           <a href="#/note" aria-current={isNote ? "page" : undefined}>
             連想ノート
           </a>
-          <a href="#/edit" aria-current={isEdit ? "page" : undefined}>
+          <a href="#/edit" aria-current={isEdit || isLexicon ? "page" : undefined}>
             問題を作る
           </a>
           <a href="#/settings" aria-current={isSettings ? "page" : undefined}>
@@ -91,6 +93,8 @@ export function App() {
         <Editor key={editing.id} problem={editing} />
       ) : isEdit ? (
         <MyProblems />
+      ) : isLexicon ? (
+        <LexiconPage />
       ) : isSettings ? (
         <SettingsPage onCleared={() => setRecord({ seen: [], known: [] })} />
       ) : isNote ? (

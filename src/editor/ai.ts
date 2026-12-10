@@ -1,3 +1,4 @@
+import { lexicon, terms } from "../data/lexicon";
 import { snapSelection, type Draft, type Mark } from "./draft";
 import type { GraphSpec, Pattern, Problem } from "../types";
 
@@ -9,7 +10,8 @@ interface AiDraft {
   title: string;
   unit: string;
   text: string;
-  marks: string[];
+  /** 着眼点。辞書のことばにあたるものは { text, term } */
+  marks: (string | { text: string; term: string })[];
   associations: {
     key: string;
     mark: string;
@@ -36,7 +38,9 @@ export function toAiDraft(p: Problem): AiDraft {
     title: p.title,
     unit: p.unit,
     text: p.segments.map((s) => s.text).join(""),
-    marks: [...p.fragments].sort((a, b) => a.priority - b.priority).map((f) => markText(f.id)),
+    marks: [...p.fragments]
+      .sort((a, b) => a.priority - b.priority)
+      .map((f) => (f.term ? { text: markText(f.id), term: f.term } : markText(f.id))),
     associations: p.associations.map((a) => ({
       key: k(a.id),
       mark: markText(a.fragmentId),
@@ -71,6 +75,12 @@ export function buildPrompt(
   patterns: Pattern[],
   example: Problem,
 ): string {
+  const termLines = terms
+    .map((t) => {
+      const ideas = lexicon.filter((e) => e.term === t.id).map((e) => e.title.replace(/\$/g, ""));
+      return `- ${t.id}: ${t.label}（辞書の連想：${ideas.join("、")}）`;
+    })
+    .join("\n");
   const patternLines = patterns
     .map((p) => `- ${p.id}（${p.unit}）: ${p.trigger} → ${p.idea}`)
     .join("\n");
@@ -86,7 +96,8 @@ mathter は「問題文のどこに目をつけ、そこから何を連想し、
 - unit: 単元（例：「数学Ⅰ 2次関数」）
 - text: 問題文。数式は $ で囲んだ LaTeX で書く
 - marks: 着眼点。問題文（text）の中の一部分を、そのままの文字列で書く。生徒が見るべき順に並べる。3〜5個
-- associations: 着眼点から連想すること。着眼点1つにつき2〜5個。生徒がその語を見て思い浮かべそうなものを幅広く出す（正しい方針だけでなく、思い浮かびやすいが実は使わないものも入れる）
+  - 着眼点が下の「連想辞書のことば」にあたるときは、{"text": 着眼点の文字列, "term": ことばの id} と書く。そのことばの連想は辞書から自動で出て、いらないものも自動ではじけるので、associations には書かなくてよい
+- associations: 着眼点から連想すること。辞書にない、この問題だけの連想を書く（辞書のことばにひも付けた着眼点は0個でもよい。そうでない着眼点は1個以上）。着眼点1つにつき5個まで。生徒がその語を見て思い浮かべそうなものを幅広く出す（正しい方針だけでなく、思い浮かびやすいが実は使わないものも入れる）
   - key: "A1" "A2" … の名前
   - mark: どの着眼点からの連想か（marks の文字列のどれか）
   - pattern: 下の「型の一覧」に合うものがあればその id、なければ null
@@ -116,6 +127,10 @@ mathter は「問題文のどこに目をつけ、そこから何を連想し、
 - 着眼点どうしは重ならないようにする
 - JSON の文字列の中では、LaTeX のバックスラッシュを2つ重ねて書く（例："$0\\\\le x\\\\le 2$"）
 - 数学的に正しいこと。模範解答は最後の答えまで書く
+
+# 連想辞書のことば
+
+${termLines}
 
 # 型の一覧
 
@@ -187,8 +202,11 @@ export function fromAiDraft(
 
   const marks: Mark[] = [];
   const markId = new Map<string, string>();
+  const termIds = new Set(terms.map((t) => t.id));
   for (const raw of arr(v.marks)) {
-    const piece = str(raw).trim();
+    // 文字列だけでも、{ text, term } でもよい
+    const piece = (typeof raw === "string" ? raw : str(obj(raw).text)).trim();
+    const term = typeof raw === "string" ? "" : str(obj(raw).term);
     if (piece === "" || markId.has(piece)) continue;
     let found: { start: number; end: number } | null = null;
     for (let at = text.indexOf(piece); at >= 0; at = text.indexOf(piece, at + 1)) {
@@ -203,7 +221,7 @@ export function fromAiDraft(
       continue;
     }
     const mid = `f${marks.length + 1}`;
-    marks.push({ id: mid, ...found });
+    marks.push({ id: mid, ...found, ...(termIds.has(term) ? { term } : {}) });
     markId.set(piece, mid);
   }
 

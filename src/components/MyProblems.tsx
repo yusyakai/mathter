@@ -81,6 +81,9 @@ export function MyProblems() {
   return (
     <main className="page">
       <p className="guide">
+        よく出ることばの連想は、<a href="#/lexicon">連想辞書</a>にまとめてあります。着眼点をことばにひも付けるだけで、連想が自動で出ます。
+      </p>
+      <p className="guide">
         作った問題は、この端末の中に保存されます。ほかの端末で使うときや、保管しておくときは「書き出す」でファイルにします。
       </p>
       <div className="toolbar">

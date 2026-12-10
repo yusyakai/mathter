@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { patterns as builtinPatterns } from "./data/patterns";
 import { problems as builtin } from "./data/problems";
 import { isPlayable } from "./editor/draft";
+import { expandProblem } from "./lexicon";
 import type { Pattern, Problem } from "./types";
 
 const KEY = "mathter:custom:v1";
@@ -87,7 +88,8 @@ export function useCustomProblems(): Problem[] {
 
 /** 学習画面で使える問題すべて（試せる状態の自作の問題 ＋ 内蔵の問題）。 */
 export function playableProblems(custom: Problem[] = read()): Problem[] {
-  return [...custom.filter(isPlayable), ...builtin];
+  // 連想辞書のことばにひも付いた着眼点には、辞書の連想を足して出す
+  return [...custom.filter(isPlayable), ...builtin].map(expandProblem);
 }
 
 function normalizePattern(value: unknown): Pattern | null {
