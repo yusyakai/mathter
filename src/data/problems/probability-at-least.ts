@@ -1,0 +1,165 @@
+import type { Problem } from "../../types";
+
+export const atLeast: Problem = {
+  "id": "probability-at-least",
+  "title": "少なくとも1回出る確率",
+  "unit": "数学Ａ 場合の数と確率",
+  "segments": [
+    {
+      "text": "1個のさいころ",
+      "fragmentId": "f1"
+    },
+    {
+      "text": " を "
+    },
+    {
+      "text": "3回続けて投げる",
+      "fragmentId": "f2"
+    },
+    {
+      "text": " とき、"
+    },
+    {
+      "text": "少なくとも1回",
+      "fragmentId": "f3"
+    },
+    {
+      "text": " 6の目が出る "
+    },
+    {
+      "text": "確率",
+      "fragmentId": "f4"
+    },
+    {
+      "text": " を求めよ。"
+    }
+  ],
+  "fragments": [
+    {
+      "id": "f3",
+      "priority": 1,
+      "term": "t-atleast"
+    },
+    {
+      "id": "f1",
+      "priority": 2,
+      "term": "t-dice"
+    },
+    {
+      "id": "f2",
+      "priority": 3,
+      "term": "t-repeat"
+    },
+    {
+      "id": "f4",
+      "priority": 4,
+      "term": "t-prob"
+    }
+  ],
+  "associations": [
+    {
+      "id": "a1",
+      "fragmentId": "f3",
+      "patternId": "complement",
+      "title": "余事象",
+      "detail": "「少なくとも1回出る」の反対は「1回も出ない」。$1-(\\text{1回も出ない確率})$ で求める。"
+    },
+    {
+      "id": "a2",
+      "fragmentId": "f1",
+      "title": "6以外の目は5通り",
+      "detail": "1回投げて6が出ない確率は $\\dfrac56$。"
+    },
+    {
+      "id": "a3",
+      "fragmentId": "f2",
+      "patternId": "independent-product",
+      "title": "各回の確率を掛ける",
+      "detail": "前の回の結果は次の回に影響しない（独立）。続けて起こる確率は掛け算。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f4",
+      "title": "6が出る回数で分ける",
+      "detail": "1回・2回・3回出る場合を別々に求めてたす。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f3",
+          "reason": "場合が多くなる。反対の「1回も出ない」の1通りを考えるほうが早い。"
+        }
+      ]
+    }
+  ],
+  "combinations": [
+    {
+      "id": "c1",
+      "from": [
+        "a2",
+        "a3"
+      ],
+      "title": "3回とも6以外",
+      "detail": "$\\left(\\dfrac56\\right)^3=\\dfrac{125}{216}$。"
+    },
+    {
+      "id": "c2",
+      "from": [
+        "c1",
+        "a1"
+      ],
+      "title": "1から引く",
+      "detail": "$1-\\dfrac{125}{216}=\\dfrac{91}{216}$。"
+    }
+  ],
+  "skeleton": [
+    {
+      "id": "k1",
+      "thoughts": [
+        "a1"
+      ]
+    },
+    {
+      "id": "k2",
+      "thoughts": [
+        "c1",
+        "a2",
+        "a3"
+      ]
+    }
+  ],
+  "solution": [
+    {
+      "id": "s1",
+      "text": "「少なくとも1回6が出る」の余事象は「3回とも6以外が出る」",
+      "fromFragments": [
+        "f3"
+      ],
+      "fromThoughts": [
+        "a1"
+      ]
+    },
+    {
+      "id": "s2",
+      "text": "1回で6以外が出る確率は $\\dfrac56$ なので、3回とも6以外が出る確率は $\\left(\\dfrac56\\right)^3=\\dfrac{125}{216}$",
+      "fromFragments": [
+        "f1",
+        "f2"
+      ],
+      "fromThoughts": [
+        "a2",
+        "a3",
+        "c1"
+      ]
+    },
+    {
+      "id": "s3",
+      "text": "求める確率は $1-\\dfrac{125}{216}=\\dfrac{91}{216}$",
+      "fromFragments": [
+        "f3",
+        "f4"
+      ],
+      "fromThoughts": [
+        "c2"
+      ]
+    }
+  ]
+};

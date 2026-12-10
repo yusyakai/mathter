@@ -1,0 +1,143 @@
+import type { Problem } from "../../types";
+
+export const powerOfPoint: Problem = {
+  "id": "geometry-power-of-point",
+  "title": "円の中で交わる2つの弦",
+  "unit": "数学Ａ 図形の性質",
+  "segments": [
+    {
+      "text": "円の2つの弦 $AB$、$CD$ が、"
+    },
+    {
+      "text": "円の内部の点 $P$ で交わっている",
+      "fragmentId": "f1"
+    },
+    {
+      "text": "。"
+    },
+    {
+      "text": "$PA=3$、$PB=4$、$PC=2$",
+      "fragmentId": "f2"
+    },
+    {
+      "text": " のとき、"
+    },
+    {
+      "text": "$PD$ の長さ",
+      "fragmentId": "f3"
+    },
+    {
+      "text": " を求めよ。"
+    }
+  ],
+  "fragments": [
+    {
+      "id": "f1",
+      "priority": 1,
+      "term": "t-circle"
+    },
+    {
+      "id": "f2",
+      "priority": 2
+    },
+    {
+      "id": "f3",
+      "priority": 3
+    }
+  ],
+  "associations": [
+    {
+      "id": "a1",
+      "fragmentId": "f1",
+      "patternId": "power-of-point",
+      "title": "方べきの定理",
+      "detail": "円の2つの弦が点 $P$ で交わるとき、$PA\\cdot PB=PC\\cdot PD$。"
+    },
+    {
+      "id": "a2",
+      "fragmentId": "f1",
+      "title": "相似な三角形",
+      "detail": "円周角が等しいので $\\triangle PAC\\backsim\\triangle PDB$。方べきの定理は、この相似から出てくる。"
+    },
+    {
+      "id": "a3",
+      "fragmentId": "f3",
+      "title": "$PD$ を $x$ とおく",
+      "detail": "求める長さを文字でおいて、式を立てる。"
+    },
+    {
+      "id": "a4",
+      "fragmentId": "f2",
+      "title": "4つのうち3つが分かる",
+      "detail": "弦が交わってできる4本の長さのうち3本が分かっている。関係式があれば残り1本が出る。"
+    },
+    {
+      "id": "x1",
+      "fragmentId": "f3",
+      "title": "三平方の定理",
+      "detail": "直角三角形を作って長さを求める。",
+      "rejectedBy": [
+        {
+          "fragmentId": "f1",
+          "reason": "この図に直角はない。円の中で弦が交わるときは、方べきの定理で長さの関係が分かる。"
+        }
+      ]
+    }
+  ],
+  "combinations": [
+    {
+      "id": "c1",
+      "from": [
+        "a1",
+        "a3"
+      ],
+      "title": "$3\\cdot4=2x$",
+      "detail": "$PA\\cdot PB=PC\\cdot PD$ に、分かっている長さと $PD=x$ を入れる。"
+    }
+  ],
+  "skeleton": [
+    {
+      "id": "k1",
+      "thoughts": [
+        "c1",
+        "a1",
+        "a3"
+      ]
+    }
+  ],
+  "solution": [
+    {
+      "id": "s1",
+      "text": "方べきの定理より $PA\\cdot PB=PC\\cdot PD$",
+      "fromFragments": [
+        "f1"
+      ],
+      "fromThoughts": [
+        "a1"
+      ]
+    },
+    {
+      "id": "s2",
+      "text": "$PD=x$ とおくと $3\\cdot4=2x$",
+      "fromFragments": [
+        "f2",
+        "f3"
+      ],
+      "fromThoughts": [
+        "a3",
+        "a4",
+        "c1"
+      ]
+    },
+    {
+      "id": "s3",
+      "text": "よって $PD=6$",
+      "fromFragments": [
+        "f3"
+      ],
+      "fromThoughts": [
+        "c1"
+      ]
+    }
+  ]
+};

@@ -6,12 +6,12 @@ test("問題を単元・型・ことば・進み具合でしぼりこめる", as
   await page.getByLabel("単元でしぼる").selectOption("数学Ⅱ 式と証明");
   await expect(page.locator(".problem-item")).toHaveCount(1);
   await page.getByText("しぼりこみをやめる").click();
-  await expect(page.locator(".problem-item")).toHaveCount(11);
+  await expect(page.locator(".problem-item")).toHaveCount(26);
   await page.getByLabel("ことばでさがす").fill("接する");
   await expect(page.locator(".problem-item")).toHaveCount(1);
   await page.getByLabel("ことばでさがす").fill("");
   await page.getByLabel("型でしぼる").selectOption({ index: 1 });
-  expect(await page.locator(".problem-item").count()).toBeLessThan(11);
+  expect(await page.locator(".problem-item").count()).toBeLessThan(26);
   await page.getByLabel("進み具合でしぼる").selectOption("doing");
   await expect(page.locator(".problem-item")).toHaveCount(0);
   // 「配置を確かめる」を使わない設定では、「骨組み完成」は選べない

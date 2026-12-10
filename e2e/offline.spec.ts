@@ -10,7 +10,7 @@ test("一度開けば、通信がなくても問題を開ける", async ({ page,
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.locator(".problem-item")).toHaveCount(11);
+  await expect(page.locator(".problem-item")).toHaveCount(26);
   await page.getByText("文字を含む2次関数の最小値").click();
   await expect(page.locator(".problem-text .katex").first()).toBeVisible();
   const fontLoaded = await page.evaluate(async () => {

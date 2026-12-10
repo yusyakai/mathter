@@ -24,7 +24,7 @@ test("連想辞書のページで、ことばごとの連想と近さが見ら�
 
 test("問題一覧から問題を開ける", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".problem-item")).toHaveCount(11);
+  await expect(page.locator(".problem-item")).toHaveCount(26);
   await page.getByText("文字を含む2次関数の最小値").click();
   await expect(page.locator(".crumb")).toContainText("文字を含む2次関数の最小値");
 });
@@ -281,6 +281,8 @@ test("集めた型が連想ノートに貯まり、「もう分かる」を付�
 });
 
 test("すべての内蔵の問題が、数式の誤りなく開ける", async ({ page }) => {
+  // 問題が多いので、1問ずつ開くと時間がかかる
+  test.setTimeout(180_000);
   await page.goto("/");
   const count = await page.locator(".problem-item").count();
   for (let i = 0; i < count; i++) {

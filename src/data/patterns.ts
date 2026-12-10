@@ -2,6 +2,13 @@ import type { Pattern } from "../types";
 
 const Q = "数学Ⅰ 2次関数";
 const P = "数学Ⅱ 式と証明";
+const N = "数学Ⅰ 数と式";
+const S = "数学Ⅰ 集合と命題";
+const T = "数学Ⅰ 図形と計量";
+const D = "数学Ⅰ データの分析";
+const PR = "数学Ａ 場合の数と確率";
+const G = "数学Ａ 図形の性質";
+const I = "数学Ａ 整数の性質";
 
 /** 連想の型。問題をまたいで共通の「何を見たら → 何を連想するか」。 */
 export const patterns: Pattern[] = [
@@ -193,5 +200,229 @@ export const patterns: Pattern[] = [
     trigger: "不等式から最大値・最小値を出す",
     idea: "等号が成り立つ場合があるかを確かめる",
     detail: "「〜以上」が示せても、実際にその値になる場合がなければ最小値とは言えない。",
+  },
+  {
+    id: "rationalize",
+    unit: N,
+    trigger: "分母に $\\sqrt{\\ }$ がある",
+    idea: "分母を有理化する",
+    detail: "分母・分子に同じものを掛けて、分母を整数にする。$(\\sqrt a-b)(\\sqrt a+b)=a-b^2$ を使う。",
+  },
+  {
+    id: "int-part",
+    unit: N,
+    trigger: "整数部分を求める",
+    idea: "整数ではさむ",
+    detail: "$n\\le x<n+1$ となる整数 $n$ を見つける。$\\sqrt{\\ }$ は、2乗した数をはさむ平方数で大きさを見る。",
+  },
+  {
+    id: "frac-part",
+    unit: N,
+    trigger: "小数部分を求める",
+    idea: "もとの数−整数部分",
+    detail: "小数部分は小数で書ききれないことが多い。「もとの数−整数部分」として式で表す。",
+  },
+  {
+    id: "shape-before-substitute",
+    unit: N,
+    trigger: "値の分かっている文字を式に入れる",
+    idea: "代入する前に式の形を整える",
+    detail: "そのまま代入せず、値がきれいになるまとまり（$b+2$ など）が出るように式を変形してから入れる。",
+  },
+  {
+    id: "common-part",
+    unit: N,
+    trigger: "連立不等式",
+    idea: "2つの解の共通部分",
+    detail: "それぞれの不等式を解き、数直線に重ねて、どちらも満たす範囲を読む。",
+  },
+  {
+    id: "count-ends",
+    unit: N,
+    trigger: "範囲に入る整数を数える",
+    idea: "端が入るかを先に決める",
+    detail: "「$<$」か「$\\le$」かで端の整数が入るかが変わる。端を決めてから、(大きい方)−(小さい方)+1 で数える。",
+  },
+  {
+    id: "condition-set",
+    unit: S,
+    trigger: "条件 $p$、$q$ をくらべる",
+    idea: "条件を満たすものの集合で考える",
+    detail: "条件を集合 $P$、$Q$ に直すと、「$p\\Rightarrow q$ が真」は「$P\\subset Q$」になる。",
+  },
+  {
+    id: "condition-arrow",
+    unit: S,
+    trigger: "必要条件・十分条件",
+    idea: "⇒ の向きを2つとも調べる",
+    detail: "「$p\\Rightarrow q$」が真なら $p$ は十分条件、「$q\\Rightarrow p$」が真なら $p$ は必要条件。",
+  },
+  {
+    id: "counterexample",
+    unit: S,
+    trigger: "「いつでも成り立つ」かどうか",
+    idea: "反例を1つ探す",
+    detail: "偽であることは、成り立たない例を1つ挙げれば示せる。",
+  },
+  {
+    id: "de-morgan",
+    unit: S,
+    trigger: "補集合の共通部分・和集合",
+    idea: "ド・モルガンの法則",
+    detail: "$\\overline{A}\\cap\\overline{B}=\\overline{A\\cup B}$、$\\overline{A}\\cup\\overline{B}=\\overline{A\\cap B}$。「どちらでもない」は「どちらか」の外側。",
+  },
+  {
+    id: "inclusion-exclusion",
+    unit: S,
+    trigger: "2つの集合を合わせた個数",
+    idea: "重なりを1回引く",
+    detail: "$n(A\\cup B)=n(A)+n(B)-n(A\\cap B)$。両方に入るものを2回数えないようにする。",
+  },
+  {
+    id: "two-sides-angle",
+    unit: T,
+    trigger: "2辺とその間の角",
+    idea: "三角形が1つに決まる合図",
+    detail: "2辺と間の角が分かれば、残りの辺は余弦定理、面積は $\\dfrac12ab\\sin C$ で出る。",
+  },
+  {
+    id: "supplementary",
+    unit: T,
+    trigger: "$90^\\circ$ より大きい角の三角比",
+    idea: "$180^\\circ-\\theta$ の三角比",
+    detail: "$\\sin(180^\\circ-\\theta)=\\sin\\theta$、$\\cos(180^\\circ-\\theta)=-\\cos\\theta$。鈍角は鋭角に直して求める。",
+  },
+  {
+    id: "cosine-law",
+    unit: T,
+    trigger: "2辺と間の角から残りの辺",
+    idea: "余弦定理",
+    detail: "$a^2=b^2+c^2-2bc\\cos A$。3辺から角を求めるときにも使う。",
+  },
+  {
+    id: "area-sine",
+    unit: T,
+    trigger: "2辺と間の角が分かる三角形の面積",
+    idea: "$\\dfrac12 ab\\sin C$",
+    detail: "高さを求めなくても、2辺と間の角の $\\sin$ で面積が出る。",
+  },
+  {
+    id: "opposite-pair",
+    unit: T,
+    trigger: "三角形の辺と角",
+    idea: "向かい合う辺と角の組を探す",
+    detail: "辺と、その向かいの角の組が1つそろえば、正弦定理が使える。",
+  },
+  {
+    id: "sine-law",
+    unit: T,
+    trigger: "外接円の半径",
+    idea: "正弦定理",
+    detail: "$\\dfrac{a}{\\sin A}=\\dfrac{b}{\\sin B}=\\dfrac{c}{\\sin C}=2R$。",
+  },
+  {
+    id: "mean-sum",
+    unit: D,
+    trigger: "平均値",
+    idea: "合計÷個数",
+    detail: "値をすべてたして、個数で割る。左右対称に並んでいれば、真ん中の値が平均値。",
+  },
+  {
+    id: "variance-def",
+    unit: D,
+    trigger: "分散",
+    idea: "偏差の2乗の平均",
+    detail: "各値から平均値を引いた偏差を2乗し、その平均をとる。偏差をそのまま平均すると必ず $0$ になる。",
+  },
+  {
+    id: "covariance-sign",
+    unit: D,
+    trigger: "共分散",
+    idea: "符号で相関の向きを見る",
+    detail: "共分散が正なら正の相関、負なら負の相関の傾向がある。",
+  },
+  {
+    id: "correlation-def",
+    unit: D,
+    trigger: "相関係数",
+    idea: "共分散÷標準偏差の積",
+    detail: "$r=\\dfrac{s_{xy}}{s_xs_y}$。必ず $-1\\le r\\le1$ になる。",
+  },
+  {
+    id: "complement",
+    unit: PR,
+    trigger: "「少なくとも」",
+    idea: "余事象を考える",
+    detail: "反対の「1つもない」を考え、全体（確率なら $1$）から引く。",
+  },
+  {
+    id: "independent-product",
+    unit: PR,
+    trigger: "くり返し・続けて起こる",
+    idea: "確率を掛ける",
+    detail: "前の結果が次に影響しない（独立な）とき、続けて起こる確率は各回の確率の積。",
+  },
+  {
+    id: "without-replacement",
+    unit: PR,
+    trigger: "もとに戻さずに取り出す",
+    idea: "残りの個数が減る",
+    detail: "取り出すたびに袋の中身が変わる。2回目は、1回目のあとの中身で考える。",
+  },
+  {
+    id: "condition-narrow",
+    unit: PR,
+    trigger: "「〜であったとき」の確率",
+    idea: "全体をその場合にしぼる",
+    detail: "条件付き確率は、条件が起きた場合だけを全体と考え直して求める。$P_A(B)=\\dfrac{P(A\\cap B)}{P(A)}$。",
+  },
+  {
+    id: "combination",
+    unit: PR,
+    trigger: "選ぶ（並べない）",
+    idea: "組合せ ${}_n\\mathrm{C}_r$",
+    detail: "順番を区別しないときは組合せで数える。並べるときは順列。",
+  },
+  {
+    id: "bisector-ratio",
+    unit: G,
+    trigger: "角の二等分線",
+    idea: "向かいの辺を2辺の比に分ける",
+    detail: "$\\angle A$ の二等分線が $BC$ と $D$ で交わるとき、$BD:DC=AB:AC$。",
+  },
+  {
+    id: "split-by-ratio",
+    unit: G,
+    trigger: "比が分かっている線分",
+    idea: "全体の長さを比で分ける",
+    detail: "$m:n$ に分けると、一方は全体の $\\dfrac{m}{m+n}$。",
+  },
+  {
+    id: "power-of-point",
+    unit: G,
+    trigger: "円の弦や割線が1点で交わる",
+    idea: "方べきの定理",
+    detail: "点 $P$ を通る2本の直線が円と $A$、$B$ と $C$、$D$ で交わるとき、$PA\\cdot PB=PC\\cdot PD$。",
+  },
+  {
+    id: "remainder-form",
+    unit: I,
+    trigger: "$a$ で割ると $r$ 余る",
+    idea: "$a$ × 整数 $+\\,r$ と表す",
+    detail: "整数 $k$ を使って $ak+r$ と書けば、式で計算できる。",
+  },
+  {
+    id: "remainder-only",
+    unit: I,
+    trigger: "和や積を割った余り",
+    idea: "余りだけで計算する",
+    detail: "割る数の倍数の部分は余りに影響しない。余りどうしを計算し、最後に割る数より小さく直す。",
+  },
+  {
+    id: "base-weight",
+    unit: I,
+    trigger: "$n$ 進法で表された数",
+    idea: "各位は $n$ の累乗",
+    detail: "右から $n^0,\\ n^1,\\ n^2,\\dots$ の位。各位の数字に位の大きさを掛けてたすと10進法になる。",
   },
 ];
