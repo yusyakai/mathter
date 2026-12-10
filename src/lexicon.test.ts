@@ -1,6 +1,8 @@
 import katex from "katex";
 import { describe, expect, it } from "vitest";
-import { lexicon, terms } from "./data/lexicon";
+import { builtinLexicon } from "./data/lexicon";
+
+const { terms, entries: lexicon } = builtinLexicon;
 import { patterns } from "./data/patterns";
 import { problems } from "./data/problems";
 import { displayLength, TITLE_GUIDE } from "./editor/draft";
@@ -94,7 +96,7 @@ describe("辞書から、問題の連想を足す", () => {
   });
 
   it("1つの着眼点の連想は6つまで", () => {
-    for (const p of problems.map(expandProblem)) {
+    for (const p of problems.map((p) => expandProblem(p))) {
       for (const f of p.fragments) {
         expect(p.associations.filter((a) => a.fragmentId === f.id).length).toBeLessThanOrEqual(6);
       }

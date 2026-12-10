@@ -89,7 +89,7 @@ export function useCustomProblems(): Problem[] {
 /** 学習画面で使える問題すべて（試せる状態の自作の問題 ＋ 内蔵の問題）。 */
 export function playableProblems(custom: Problem[] = read()): Problem[] {
   // 連想辞書のことばにひも付いた着眼点には、辞書の連想を足して出す
-  return [...custom.filter(isPlayable), ...builtin].map(expandProblem);
+  return [...custom.filter(isPlayable), ...builtin].map((p) => expandProblem(p));
 }
 
 function normalizePattern(value: unknown): Pattern | null {

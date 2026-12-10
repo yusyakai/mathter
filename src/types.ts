@@ -71,7 +71,7 @@ export interface SolutionStep {
 export interface Fragment {
   id: string;
   priority: number;
-  /** この着眼点が、連想辞書のどのことばにあたるか（`src/data/lexicon.ts`）。あれば辞書の連想が自動で出る */
+  /** この着眼点が、連想辞書のどのことばにあたるか（`src/data/lexicon.json`）。あれば辞書の連想が自動で出る */
   term?: string;
 }
 
@@ -134,6 +134,13 @@ export interface Term {
   aliases: string[];
   /** このことばが、どの軸に近いか */
   vector: Vector;
+}
+
+/** 連想辞書の全体。`src/data/lexicon.json` と、辞書の編集で書き出すファイルがこの形。 */
+export interface LexiconData {
+  axes: Axis[];
+  terms: Term[];
+  entries: LexEntry[];
 }
 
 /** 連想辞書の連想1つ。ことばに付いていて、その問題の着眼点との近さで出したり消したりする。 */

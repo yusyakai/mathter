@@ -554,3 +554,48 @@ li.problem-item:hover { border-color: var(--line); }
 .lex-units { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
 .lex-units a { padding: 2px 12px; border: 1px solid var(--accent); border-radius: 16px; color: var(--accent); text-decoration: none; font-size: 0.85rem; }
 .lex-unit { scroll-margin-top: 12px; }
+
+/* 開発用：連想辞書を直す */
+.dev-badge {
+  margin-left: auto; padding: 2px 12px; border-radius: 12px; font-size: 0.8rem;
+  background: #fff3cd; color: #6a4b00; text-decoration: none;
+}
+@media (prefers-color-scheme: dark) { .dev-badge { background: #4a3b10; color: #ffe08a; } }
+.dev-panel { margin: 0 0 16px; border: 2px dashed var(--accent); }
+.dev-panel h2 { margin: 0 0 4px; font-size: 1rem; }
+.dev-changes { margin: 8px 0; font-size: 0.9rem; }
+.dev-changes summary { cursor: pointer; font-weight: 700; }
+.dev-changes ul { margin: 6px 0; padding-left: 22px; }
+.lex-term > .toolbar .hint-button, .lex-entry-head .hint-button { margin: 0; }
+.lex-entry-head .hint-button { margin-left: auto; }
+.lex-form { padding: 8px 0; }
+.lex-form-heading { margin: 12px 0 4px; font-size: 0.9rem; color: var(--muted); }
+.lex-form select { max-width: 100%; }
+.vector-rows { margin: 0 0 10px; }
+.vector-row {
+  display: grid; grid-template-columns: minmax(7em, 12em) minmax(80px, 1fr) 5em auto; gap: 4px 8px;
+  align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line);
+}
+.vector-row input[type="number"] { width: 5em; }
+.vector-row .hint-button { margin: 0; }
+.vector-row.is-far .vector-axis { color: #c0392b; }
+.vector-reason { grid-column: 1 / -1; }
+.vector-rows select { margin-top: 6px; }
+.impact { margin: 6px 0 10px; padding-left: 20px; font-size: 0.9rem; }
+.impact > li { margin: 6px 0; }
+.impact ul { margin: 2px 0; padding-left: 18px; }
+.impact-fragment { margin-left: 8px; color: var(--muted); }
+.impact .impact-far, .impact .impact-same, .impact .impact-full { color: var(--muted); }
+.impact .is-changed { background: #fff3cd; border-radius: 6px; }
+@media (prefers-color-scheme: dark) { .impact .is-changed { background: #4a3b10; } }
+.impact-before { margin-left: 6px; font-size: 0.85rem; color: var(--muted); }
+.lex-axes { margin-top: 16px; }
+.lex-axes summary { cursor: pointer; font-weight: 700; }
+.lex-axes ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+.lex-axes li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lex-unit > .hint-button { margin: 4px 0 16px; }
+.vector-row .hint-button { white-space: nowrap; }
+@media (max-width: 560px) {
+  .vector-row { grid-template-columns: minmax(60px, 1fr) 5em auto; }
+  .vector-axis { grid-column: 1 / -1; }
+}

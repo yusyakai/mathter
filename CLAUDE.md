@@ -14,7 +14,7 @@
 - ドラッグ＆ドロップは @dnd-kit/core（マウス・タッチ長押し・キーボード）
 - 通信なしでも使える。ビルドの最後に `vite.config.ts` が `dist/sw.js` を作り、アプリ本体を端末に保存する（開発サーバーでは無効）
 - 学習の状態（ボード、型の記録）と自作の問題は端末内（localStorage）にのみ保存する。自作の問題と自作の型はファイル（JSON）に書き出し・読み込みできる
-- 画面の切り替えは URL の `#`（`#/` 一覧、`#/p/問題id`、`#/note` 連想ノート、`#/edit` 自作の問題の一覧、`#/edit/問題id` 問題を作る画面、`#/settings` 設定、`#/lexicon` 連想辞書）
+- 画面の切り替えは URL の `#`（`#/` 一覧、`#/p/問題id`、`#/note` 連想ノート、`#/edit` 自作の問題の一覧、`#/edit/問題id` 問題を作る画面、`#/settings` 設定、`#/lexicon` 連想辞書、`#/dev` 開発用の機能。メニューには出さない）
 
 ## コマンド
 
@@ -32,7 +32,8 @@ GitHub Pages（`https://yusyakai.github.io/mathter/`）。`.github/workflows/dep
 
 - `src/types.ts` 問題データと連想の型のデータ型
 - `src/data/patterns.ts` 連想の型（問題をまたいで共通の「きっかけ → 連想」）
-- `src/data/lexicon.ts` 連想辞書（よく出ることば・その連想・近さの軸。数学ⅠA全体。ことばの出どころは `docs/lexicon-sources.md`）、`src/lexicon.ts` 辞書から問題の連想を足すロジック（近いものだけ出し、遠いものははじけるようにする）
+- `src/data/lexicon.json` 連想辞書（よく出ることば・その連想・近さの軸。数学ⅠA全体。ことばの出どころは `docs/lexicon-sources.md`。`lexicon.ts` が読み込む）、`src/lexicon.ts` 辞書から問題の連想を足すロジック（近いものだけ出し、遠いものははじけるようにする。出方の理由も返す）
+- `src/lexiconStore.ts` 開発用の機能（`#/dev` で入れる。入れた端末では `#/lexicon` で辞書を直せ、直した辞書はその端末にだけ保存して学習画面にも効く。lexicon.json の形で書き出す）、`src/lexiconDiff.ts` 辞書の変更点と問題での出方の変化、`src/components/LexiconPage.tsx` `LexiconForms.tsx` `DevPage.tsx` その画面
 - `src/data/problems/` 内蔵する問題（1問1ファイル、`index.ts` に登録）
 - `src/thoughts.ts` 考えの組み合わせ、問題データ検査のロジック（画面に依存しない）
 - `src/answer.ts` 解答ボードのロジック（ことばを置く・移す・外す、段の入れかえ、模範の骨組みとの比較）

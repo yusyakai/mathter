@@ -19,8 +19,8 @@ import {
   saveCustomPattern,
   useCustomPatterns,
 } from "../library";
-import { terms } from "../data/lexicon";
 import { expandProblem, isLexId } from "../lexicon";
+import { useDevState } from "../lexiconStore";
 import { MAX_ASSOCIATIONS, sourcesOf } from "../thoughts";
 import type { Problem } from "../types";
 import { GraphEditor } from "./GraphEditor";
@@ -55,7 +55,9 @@ export function Editor({ problem }: { problem: Problem }) {
 
   const built = useMemo(() => toProblem(draft), [draft]);
   // 連想辞書から自動で足される連想（着眼点ごとに見せる）
-  const expanded = useMemo(() => expandProblem(built), [built]);
+  const { active: lex } = useDevState();
+  const terms = lex.terms;
+  const expanded = useMemo(() => expandProblem(built, lex), [built, lex]);
   const list = useMemo(() => issues(draft), [draft]);
   const blocking = list.filter((x) => x.blocking);
   const thoughts = [...draft.associations, ...draft.combinations];

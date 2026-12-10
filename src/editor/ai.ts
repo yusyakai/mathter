@@ -1,4 +1,4 @@
-import { lexicon, terms } from "../data/lexicon";
+import { activeLexicon } from "../lexiconStore";
 import { snapSelection, type Draft, type Mark } from "./draft";
 import type { GraphSpec, Pattern, Problem } from "../types";
 
@@ -75,6 +75,7 @@ export function buildPrompt(
   patterns: Pattern[],
   example: Problem,
 ): string {
+  const { terms, entries: lexicon } = activeLexicon();
   const termLines = terms
     .map((t) => {
       const ideas = lexicon.filter((e) => e.term === t.id).map((e) => e.title.replace(/\$/g, ""));
@@ -202,7 +203,7 @@ export function fromAiDraft(
 
   const marks: Mark[] = [];
   const markId = new Map<string, string>();
-  const termIds = new Set(terms.map((t) => t.id));
+  const termIds = new Set(activeLexicon().terms.map((t) => t.id));
   for (const raw of arr(v.marks)) {
     // 文字列だけでも、{ text, term } でもよい
     const piece = (typeof raw === "string" ? raw : str(obj(raw).text)).trim();
