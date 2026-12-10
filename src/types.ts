@@ -128,6 +128,8 @@ export interface Axis {
 export interface Term {
   id: string;
   label: string;
+  /** 単元（辞書のページや選択欄で、まとめて見せる） */
+  unit: string;
   /** 問題文の中でこのことばだと見分けるための書き方（例：「最小値」「最大値」） */
   aliases: string[];
   /** このことばが、どの軸に近いか */

@@ -551,3 +551,6 @@ li.problem-item:hover { border-color: var(--line); }
   .lex-bars li { grid-template-columns: 6.5em minmax(60px, 1fr) 2.6em; }
   .lex-reason { padding-left: 0; }
 }
+.lex-units { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.lex-units a { padding: 2px 12px; border: 1px solid var(--accent); border-radius: 16px; color: var(--accent); text-decoration: none; font-size: 0.85rem; }
+.lex-unit { scroll-margin-top: 12px; }

@@ -236,10 +236,16 @@ export function Editor({ problem }: { problem: Problem }) {
                   }
                 >
                   <option value="">辞書を使わない</option>
-                  {terms.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
+                  {[...new Set(terms.map((t) => t.unit))].map((unit) => (
+                    <optgroup key={unit} label={unit}>
+                      {terms
+                        .filter((t) => t.unit === unit)
+                        .map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                    </optgroup>
                   ))}
                 </select>
               </label>

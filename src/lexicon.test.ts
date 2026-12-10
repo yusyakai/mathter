@@ -109,3 +109,64 @@ describe("辞書から、問題の連想を足す", () => {
     expect(validateProblem(out)).toEqual([]);
   });
 });
+
+describe("数学ⅠA全体のことば", () => {
+  it("数学ⅠAの単元がそろっている", () => {
+    const units = new Set(terms.map((t) => t.unit));
+    for (const u of ["数と式", "集合と論理", "2次関数", "図形と計量", "データの分析", "場合の数と確率", "図形の性質", "整数の性質"]) {
+      expect(units.has(u), u).toBe(true);
+    }
+  });
+
+  it("問題文のことばから、数学ⅠAのことばを見つける", () => {
+    expect(suggestTerm("外接円の半径")).toBe("t-sinlaw");
+    expect(suggestTerm("必要十分条件")).toBe("t-condition");
+    expect(suggestTerm("条件付き確率")).toBe("t-cond");
+    expect(suggestTerm("相関係数")).toBe("t-corr");
+    expect(suggestTerm("四分位範囲")).toBe("t-box");
+    expect(suggestTerm("同一円周上")).toBe("t-circle");
+    expect(suggestTerm("最大公約数")).toBe("t-gcd");
+    expect(suggestTerm("少なくとも1回")).toBe("t-atleast");
+  });
+
+  /** ことばだけの着眼点でできた、ためしの問題 */
+  const trial = (pairs: [string, string][]) =>
+    expandProblem({
+      id: "trial",
+      title: "",
+      unit: "",
+      segments: pairs.map(([text], i) => ({ text, fragmentId: `f${i + 1}` })),
+      fragments: pairs.map(([, term], i) => ({ id: `f${i + 1}`, priority: i + 1, term })),
+      associations: [],
+      combinations: [],
+      skeleton: [],
+      solution: [],
+    });
+
+  it("「三角形の面積」の「底辺×高さ÷2」は、三角比があるとはじける", () => {
+    const p = trial([["面積", "t-area"], ["sin", "t-trig"]]);
+    const base = p.associations.find((a) => a.id === lexId("f1", "lx-area-base"))!;
+    expect(rejectionOf(base, ["f1", "f2"])?.reason).toContain("sin");
+    expect(validateProblem(p)).toEqual([]);
+  });
+
+  it("「確率」の「表や樹形図で書き出す」は、くり返しの試行があるとはじける", () => {
+    const p = trial([["確率", "t-prob"], ["繰り返し", "t-repeat"]]);
+    const list = p.associations.find((a) => a.id === lexId("f1", "lx-prob-list"))!;
+    expect(rejectionOf(list, ["f1", "f2"])?.reason).toContain("反復試行");
+  });
+
+  it("「確率の積」は、条件付き確率の問題ではじける", () => {
+    const p = trial([["同時に", "t-together"], ["条件付き確率", "t-cond"]]);
+    const product = p.associations.find((a) => a.id === lexId("f1", "lx-together-product"))!;
+    expect(rejectionOf(product, ["f1", "f2"])).toBeDefined();
+  });
+
+  it("どのことばも、ことばだけで問題を作れる（連想が1つ以上出て、データとして正しい）", () => {
+    for (const t of terms) {
+      const p = trial([[t.label, t.id]]);
+      expect(p.associations.length, t.id).toBeGreaterThan(0);
+      expect(validateProblem(p), t.id).toEqual([]);
+    }
+  });
+});

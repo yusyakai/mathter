@@ -57,7 +57,8 @@ export const isLexId = (id: string) => id.startsWith("L:");
 
 /**
  * 辞書のことばにひも付いた着眼点に、辞書の連想を足す。
- * - その問題のほかの着眼点のことばと近い連想だけを出す（よく思い浮かぶ連想 common は、遠くても出す）
+ * - その問題のほかの着眼点のことばと近い連想だけを出す（よく思い浮かぶ連想 common は、遠くても出す。
+ *   ほかに辞書のことばにひも付いた着眼点がないときは、比べようがないので全部出す）
  * - ほかの着眼点のことばと遠い連想は、その着眼点を見つけたときにはじけるようにする（rejectedBy）
  * - 問題に手で書いた連想と同じもの（同じ型・同じことば）は出さない
  * - 1つの着眼点の連想は、手で書いたものと合わせて MAX_ASSOCIATIONS まで
@@ -81,7 +82,8 @@ export function expandProblem(problem: Problem): Problem {
       .filter((e) => e.term === f.term.id)
       .filter((e) => !titles.has(norm(e.title)) && !(e.patternId && patterns.has(e.patternId)))
       .map((e) => ({ e, near: closeness(e.vector, context) }))
-      .filter(({ e, near }) => near > 0 || e.common)
+      // ほかに比べることばがないときは、そのことばの連想をすべて出す
+      .filter(({ e, near }) => near > 0 || e.common || others.length === 0)
       // 問題に近いものから。よく思い浮かぶけれど遠いものは、そのあと
       .sort((a, b) => b.near - a.near);
     for (const { e } of candidates.slice(0, Math.max(0, room))) {

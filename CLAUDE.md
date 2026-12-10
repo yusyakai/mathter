@@ -32,7 +32,7 @@ GitHub Pages（`https://yusyakai.github.io/mathter/`）。`.github/workflows/dep
 
 - `src/types.ts` 問題データと連想の型のデータ型
 - `src/data/patterns.ts` 連想の型（問題をまたいで共通の「きっかけ → 連想」）
-- `src/data/lexicon.ts` 連想辞書（よく出ることば・その連想・近さの軸）、`src/lexicon.ts` 辞書から問題の連想を足すロジック（近いものだけ出し、遠いものははじけるようにする）
+- `src/data/lexicon.ts` 連想辞書（よく出ることば・その連想・近さの軸。数学ⅠA全体。ことばの出どころは `docs/lexicon-sources.md`）、`src/lexicon.ts` 辞書から問題の連想を足すロジック（近いものだけ出し、遠いものははじけるようにする）
 - `src/data/problems/` 内蔵する問題（1問1ファイル、`index.ts` に登録）
 - `src/thoughts.ts` 考えの組み合わせ、問題データ検査のロジック（画面に依存しない）
 - `src/answer.ts` 解答ボードのロジック（ことばを置く・移す・外す、段の入れかえ、模範の骨組みとの比較）
