@@ -31,7 +31,7 @@ export const wordArea: Problem = {
     {
       "id": "f3",
       "priority": 1,
-      "term": "t-minmax"
+      "term": "t-maxmin"
     },
     {
       "id": "f2",

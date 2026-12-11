@@ -38,12 +38,12 @@ export const quadraticMin: Problem = {
     {
       "id": "f4",
       "priority": 1,
-      "term": "t-minmax"
+      "term": "t-maxmin"
     },
     {
       "id": "f1",
       "priority": 2,
-      "term": "t-quad"
+      "term": "t-quadfn"
     },
     {
       "id": "f2",

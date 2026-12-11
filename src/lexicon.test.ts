@@ -1,174 +1,264 @@
 import katex from "katex";
 import { describe, expect, it } from "vitest";
-import { builtinLexicon } from "./data/lexicon";
-
-const { terms, entries: lexicon } = builtinLexicon;
+import { builtinLexicon as lex } from "./data/lexicon";
 import { patterns } from "./data/patterns";
 import { problems } from "./data/problems";
 import { displayLength, TITLE_GUIDE } from "./editor/draft";
-import { closeness, expandProblem, farReason, lexId, suggestTerm, validateLexicon } from "./lexicon";
+import {
+  chance,
+  corpusOf,
+  entriesOf,
+  entryDetail,
+  entryTitle,
+  expandProblem,
+  findTerms,
+  lexId,
+  likelySize,
+  maxSize,
+  planProblem,
+  PRIOR,
+  suggestTerm,
+  termProfile,
+  validateLexicon,
+} from "./lexicon";
 import { rejectionOf, validateProblem } from "./thoughts";
+import type { Association, LexiconData, Problem } from "./types";
 
 const byId = (id: string) => problems.find((p) => p.id === id)!;
+const logit = (p: number) => Math.log(p / (1 - p));
 
-describe("連想辞書", () => {
+/** $…$ の中が KaTeX で読めること */
+function expectMath(text: string, where: string) {
+  text.split("$").forEach((part, i) => {
+    if (i % 2 === 1) expect(() => katex.renderToString(part, { throwOnError: true }), where).not.toThrow();
+  });
+}
+
+/** ことばだけの着眼点でできた、ためしの問題 */
+const trial = (pairs: [string, string][]): Problem => ({
+  id: "trial",
+  title: "",
+  unit: "",
+  segments: pairs.map(([text], i) => ({ text, fragmentId: `f${i + 1}` })),
+  fragments: pairs.map(([, term], i) => ({ id: `f${i + 1}`, priority: i + 1, term })),
+  associations: [],
+  combinations: [],
+  skeleton: [],
+  solution: [],
+});
+
+const find = (p: Problem, id: string): Association => {
+  const a = p.associations.find((x) => x.id === id);
+  if (!a) throw new Error(`${id} がない`);
+  return a;
+};
+
+describe("連想辞書のデータ", () => {
   it("中身に誤りがない", () => {
-    expect(validateLexicon()).toEqual([]);
+    expect(validateLexicon(lex)).toEqual([]);
   });
 
-  it("連想は短く、数式が書けていて、型は辞書にある", () => {
+  it("言い方は短く、数式が書けていて、型は連想の型の一覧にある", () => {
     const patternIds = new Set(patterns.map((p) => p.id));
-    for (const e of lexicon) {
-      expect(displayLength(e.title), e.title).toBeLessThanOrEqual(TITLE_GUIDE);
-      if (e.patternId) expect(patternIds.has(e.patternId), e.id).toBe(true);
-      for (const text of [e.title, e.detail, ...Object.values(e.reasons ?? {})]) {
-        text.split("$").forEach((part, i) => {
-          if (i % 2 === 1) expect(() => katex.renderToString(part, { throwOnError: true })).not.toThrow();
-        });
-      }
+    for (const m of lex.methods) {
+      expect(displayLength(m.title), m.title).toBeLessThanOrEqual(TITLE_GUIDE);
+      if (m.patternId) expect(patternIds.has(m.patternId), m.id).toBe(true);
+      expectMath(m.title, m.id);
+      expectMath(m.detail, m.id);
+    }
+    for (const e of lex.entries) {
+      expect(displayLength(entryTitle(e, lex)), e.id).toBeLessThanOrEqual(TITLE_GUIDE);
+      expectMath(entryTitle(e, lex), e.id);
+      expectMath(entryDetail(e, lex), e.id);
+    }
+    for (const x of lex.examples) if (x.text) expectMath(x.text, x.id);
+  });
+
+  it("どの連想にも、裏付けになる問題文の例がある（そのことばが出てきて、その解き方を使う例）", () => {
+    const missing = lex.entries.filter((e) => chance(e.term, e.method, lex).k === 0).map((e) => e.id);
+    expect(missing).toEqual([]);
+  });
+
+  it("内蔵の問題は、すべて問題文の例になっていて、着眼点は辞書のことばにひも付いている", () => {
+    const termIds = new Set(lex.terms.map((t) => t.id));
+    for (const p of problems) {
+      expect(lex.examples.some((x) => x.problem === p.id), p.id).toBe(true);
+      for (const f of p.fragments) if (f.term) expect(termIds.has(f.term), `${p.id} ${f.id}`).toBe(true);
     }
   });
+});
 
-  it("内蔵の問題の着眼点は、辞書にあることばにひも付いている", () => {
-    const ids = new Set(terms.map((t) => t.id));
-    for (const p of problems) for (const f of p.fragments) if (f.term) expect(ids.has(f.term), `${p.id} ${f.id}`).toBe(true);
+describe("ことばは、問題文の言い方のまま", () => {
+  it("「並べる」「選ぶ」「何通り」は別のことば（解き方の名前に言いかえない）", () => {
+    expect(findTerms("7人の中から3人を選んで1列に並べる方法は何通りあるか。", lex).sort()).toEqual(
+      ["t-arrange", "t-choose", "t-ways"].sort(),
+    );
+    // 同じ「順列」でも、ことばによって起こりやすさがちがう
+    expect(chance("t-choose", "m-comb", lex).p).toBeGreaterThan(chance("t-choose", "m-perm", lex).p);
+    expect(chance("t-arrange", "m-perm", lex).p).toBeGreaterThan(chance("t-arrange", "m-comb", lex).p);
+  });
+
+  it("約数と倍数、接線と円は、別のことば", () => {
+    expect(suggestTerm("約数", lex)).toBe("t-divisor");
+    expect(suggestTerm("倍数", lex)).toBe("t-multiple");
+    expect(suggestTerm("接線", lex)).toBe("t-tangent");
+    // 「接線」からは、円の接線・放物線の接線・微分のどれも思い浮かぶ
+    const methods = entriesOf("t-tangent", lex).map((e) => e.method);
+    expect(methods).toEqual(expect.arrayContaining(["m-tangent-radius", "m-double-root", "m-tangent-slope"]));
+  });
+
+  it("長い書き方を先に取り、その中の短い書き方は数えない", () => {
+    expect(findTerms("504と1188の最大公約数を求めよ。", lex)).toEqual(["t-gcd"]);
+    expect(suggestTerm("円に内接する四角形", lex)).toBe("t-on-circle");
+    expect(findTerms("男子どうしが隣り合わない並び方", lex)).toEqual(["t-nonadjacent", "t-arrange"]);
+    // 範囲の「90°」は直角ではない
+    expect(findTerms("$0^\\circ<\\theta<90^\\circ$ のとき", lex)).not.toContain("t-right");
+    expect(findTerms("$\\angle A=90^\\circ$ のとき", lex)).toContain("t-right");
   });
 
   it("着眼点の文字から、ことばを見つける", () => {
-    expect(suggestTerm("最小値")).toBe("t-minmax");
-    expect(suggestTerm("最大値と最小値")).toBe("t-minmax");
-    expect(suggestTerm("2次関数")).toBe("t-quad");
-    expect(suggestTerm("$0\\le x\\le 2$")).toBe("t-domain");
-    expect(suggestTerm("$x>0$")).toBe("t-positive");
-    expect(suggestTerm("長方形")).toBeUndefined();
+    expect(suggestTerm("最小値", lex)).toBe("t-maxmin");
+    expect(suggestTerm("2次関数", lex)).toBe("t-quadfn");
+    expect(suggestTerm("$0\\le x\\le 2$", lex)).toBe("t-domain");
+    expect(suggestTerm("$0<x<2$", lex)).toBe("t-open-domain");
+    expect(suggestTerm("少なくとも1回", lex)).toBe("t-atleast");
+    expect(suggestTerm("1回目が赤玉であったとき", lex)).toBe("t-cond");
+    expect(suggestTerm("長方形", lex)).toBeUndefined();
+  });
+});
+
+describe("近さは、問題文の例から数える", () => {
+  it("ことばだけの起こりやすさは、例のうちその解き方を使った割合（例が少ないうちは、ふつうの値に寄せる）", () => {
+    const docs = corpusOf(lex).byTerm.get("t-choose")!;
+    const k = docs.filter((d) => d.methods.has("m-comb")).length;
+    expect(chance("t-choose", "m-comb", lex)).toEqual({ n: docs.length, k, p: (k + 2 * PRIOR) / (docs.length + 2) });
+    expect(chance("t-none", "m-comb", lex)).toEqual({ n: 0, k: 0, p: PRIOR });
   });
 
-  it("近さは軸ごとの掛け算の合計", () => {
-    expect(closeness({ quad: 1, calc: 1 }, { quad: -1 })).toBe(-1);
-    expect(closeness({ minmax: 0.5 }, { minmax: 1, quad: 1 })).toBe(0.5);
+  it("その問題自身の例は数えない（自分で答え合わせしない）", () => {
+    const all = chance("t-maxmin", "m-vertex-or-end", lex);
+    const skip = chance("t-maxmin", "m-vertex-or-end", lex, "quadratic-min");
+    expect(skip.n).toBe(all.n - 1);
   });
 
-  it("遠いときは、いちばん遠い軸の理由を返す", () => {
-    const diff = lexicon.find((e) => e.id === "lx-diff")!;
-    const quad = terms.find((t) => t.id === "t-quad")!;
-    const minmax = terms.find((t) => t.id === "t-minmax")!;
-    expect(farReason(diff, quad)).toContain("平方完成");
-    expect(farReason(diff, minmax)).toBeUndefined();
+  it("問題文の例を足すと、計算し直される", () => {
+    const more: LexiconData = {
+      ...lex,
+      examples: [
+        ...lex.examples,
+        { id: "x-t1", text: "8人の中から委員長と副委員長を選ぶ方法は何通りあるか。", methods: ["m-perm"] },
+        { id: "x-t2", text: "9人の中から議長と書記を選ぶ方法は何通りあるか。", methods: ["m-perm"] },
+      ],
+    };
+    expect(chance("t-choose", "m-perm", more).p).toBeGreaterThan(chance("t-choose", "m-perm", lex).p);
+    expect(chance("t-choose", "m-perm", more).n).toBe(chance("t-choose", "m-perm", lex).n + 2);
+  });
+
+  it("大きさは起こりやすさで決まり、場所はいちばん大きくなるときの分をとる", () => {
+    expect(likelySize({ base: logit(0.6) }, [])).toBe("large");
+    expect(likelySize({ base: logit(0.3) }, [])).toBe("medium");
+    expect(likelySize({ base: logit(0.1) }, [])).toBe("small");
+    expect(likelySize(undefined, [])).toBe("medium");
+    const likely = { base: logit(0.3), by: { f2: 2, f3: -2 } };
+    expect(likelySize(likely, ["f2"])).toBe("large");
+    expect(likelySize(likely, ["f3"])).toBe("small");
+    expect(maxSize(likely)).toBe("large");
+  });
+
+  it("「選ぶ」は組合せが大きく、順列は小さめ。「委員長」もあると順列が大きくなり、どちらもはじけない", () => {
+    const p = expandProblem(trial([["選ぶ", "t-choose"], ["委員長", "t-role"]]), lex);
+    const comb = find(p, lexId("f1", "choose.comb"));
+    const perm = find(p, lexId("f1", "choose.perm"));
+    expect(likelySize(comb.likely, ["f1"])).toBe("large");
+    expect(likelySize(perm.likely, ["f1"])).toBe("medium");
+    expect(likelySize(perm.likely, ["f1", "f2"])).toBe("large");
+    expect(likelySize(comb.likely, ["f1", "f2"])).not.toBe("large");
+    expect(comb.rejectedBy).toBeUndefined();
+    expect(perm.rejectedBy).toBeUndefined();
+  });
+
+  it("「並べる」があると、「何通り」からの組合せははじける（理由は、数えた例から作る）", () => {
+    const p = expandProblem(trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]), lex);
+    const comb = find(p, lexId("f2", "ways.comb"));
+    const reason = rejectionOf(comb, ["f2", "f1"])?.reason ?? "";
+    expect(reason).toContain("「並べる」があると");
+    expect(reason).toMatch(/\d+問/);
+    expect(reason).toContain("「組合せ");
+  });
+
+  it("2次関数の最小値の問題では、「微分」は小さく出て、「2次関数」を見つけるとはじける", () => {
+    const p = expandProblem(byId("quadratic-min"), lex);
+    const diff = find(p, lexId("f4", "maxmin.derivative"));
+    expect(likelySize(diff.likely, ["f4"])).toBe("small");
+    expect(rejectionOf(diff, ["f4"])).toBeUndefined();
+    expect(rejectionOf(diff, ["f4", "f1"])?.reason).toContain("平方完成");
+    // 閉じた区間（定義域）を見つけると、「最大値・最小値がないこともある」もはじける
+    expect(rejectionOf(find(p, lexId("f4", "maxmin.no-extreme")), ["f4", "f3"])).toBeDefined();
+  });
+
+  it("ほかの着眼点で大きくなる連想は、ある着眼点で小さくなってもはじけない", () => {
+    for (const p of problems) {
+      for (const a of expandProblem(p, lex).associations) {
+        if (!a.rejectedBy || !a.likely) continue;
+        expect(likelySize(a.likely, p.fragments.map((f) => f.id)), `${p.id} ${a.id}`).toBe("small");
+      }
+    }
   });
 });
 
 describe("辞書から、問題の連想を足す", () => {
   it.each(problems)("$id に足しても、問題データとして正しい", (p) => {
-    expect(validateProblem(expandProblem(p))).toEqual([]);
+    expect(validateProblem(expandProblem(p, lex))).toEqual([]);
   });
 
-  it("「最小値」からの「微分」は、2次関数の問題では「2次関数」を見つけると消える", () => {
-    const p = expandProblem(byId("quadratic-min"));
-    const diff = p.associations.find((a) => a.id === lexId("f4", "lx-diff"))!;
-    expect(diff.title).toBe("微分");
-    expect(rejectionOf(diff, ["f4"])).toBeUndefined();
-    expect(rejectionOf(diff, ["f4", "f1"])?.reason).toContain("平方完成");
-  });
-
-  it("同じ「微分」が、相加平均・相乗平均の問題では「和の形」で消える", () => {
-    const p = expandProblem(byId("amgm-min"));
-    const diff = p.associations.find((a) => a.id === lexId("f3", "lx-diff"))!;
-    expect(rejectionOf(diff, ["f3", "f2"])?.reason).toContain("相加平均・相乗平均");
-  });
-
-  it("問題の中身と遠い連想は、はじめから出さない（よく思い浮かぶものは除く）", () => {
-    const quad = expandProblem(byId("quadratic-min"));
-    expect(quad.associations.some((a) => a.id === lexId("f4", "lx-amgm"))).toBe(false);
-  });
-
-  it("「文字の値を求める」は、最大・最小の問題では消え、接する問題では消えない", () => {
-    const min = expandProblem(byId("quadratic-min"));
-    const tan = expandProblem(byId("quadratic-tangent"));
-    expect(min.associations.find((a) => a.id === lexId("f2", "lx-param-value"))?.rejectedBy).toBeDefined();
-    expect(tan.associations.find((a) => a.id === lexId("f3", "lx-param-value"))?.rejectedBy).toBeUndefined();
-  });
-
-  it("問題に手で書いた連想と同じものは、足さない", () => {
-    const p = expandProblem(byId("quadratic-min"));
-    const titles = p.associations.map((a) => a.title);
-    expect(titles.filter((t) => t === "平方完成")).toHaveLength(1);
-    expect(titles.filter((t) => t === "グラフをかく")).toHaveLength(1);
-  });
-
-  it("1つの着眼点の連想は6つまで", () => {
-    for (const p of problems.map((p) => expandProblem(p))) {
-      for (const f of p.fragments) {
-        expect(p.associations.filter((a) => a.fragmentId === f.id).length).toBeLessThanOrEqual(6);
-      }
+  it("辞書の連想は、すべて出す（手で書いた連想と同じものだけ出さない）", () => {
+    const plan = planProblem(byId("quadratic-min"), lex);
+    const f4 = plan.find((f) => f.fragmentId === "f4")!;
+    expect(f4.results).toHaveLength(entriesOf("t-maxmin", lex).length);
+    const p = expandProblem(byId("quadratic-min"), lex);
+    for (const r of f4.results) {
+      const shown = p.associations.some((a) => a.id === lexId("f4", r.entry.id));
+      expect(shown, r.entry.id).toBe(r.outcome.kind === "shown");
     }
+  });
+
+  it("問題に手で書いた連想と同じもの（同じ型・同じ言い方）は、足さない", () => {
+    const min = expandProblem(byId("quadratic-min"), lex);
+    expect(min.associations.filter((a) => a.title === "平方完成")).toHaveLength(1);
+    // 手で書いた「順列 7P3」と、辞書の「順列」は同じ型
+    const count = expandProblem(byId("counting-at-least"), lex);
+    expect(count.associations.filter((a) => a.patternId === "permutation")).toHaveLength(1);
+    // 手で書いた「微分」と、辞書の「微分（増減を調べる）」は同じ言い方
+    const area = expandProblem(byId("quadratic-word-area"), lex);
+    expect(area.associations.some((a) => a.title.startsWith("微分（"))).toBe(false);
+  });
+
+  it("手で書いた連想も、着眼点のことばに同じ型の解き方があれば、大きさが変わる", () => {
+    const p = expandProblem(byId("counting-at-least"), lex);
+    expect(find(p, "x1").likely).toBeDefined();
   });
 
   it("ことばだけで、手で書く連想がなくても、連想が出る", () => {
-    const p = byId("quadratic-min");
-    const bare = { ...p, associations: [], combinations: [], skeleton: [], solution: [] };
-    const out = expandProblem(bare);
+    const bare = { ...byId("quadratic-min"), associations: [], combinations: [], skeleton: [], solution: [] };
+    const out = expandProblem(bare, lex);
     expect(out.associations.filter((a) => a.fragmentId === "f4").map((a) => a.title)).toContain("頂点か端点");
     expect(validateProblem(out)).toEqual([]);
   });
-});
-
-describe("数学ⅠA全体のことば", () => {
-  it("数学ⅠAの単元がそろっている", () => {
-    const units = new Set(terms.map((t) => t.unit));
-    for (const u of ["数と式", "集合と論理", "2次関数", "図形と計量", "データの分析", "場合の数と確率", "図形の性質", "整数の性質"]) {
-      expect(units.has(u), u).toBe(true);
-    }
-  });
-
-  it("問題文のことばから、数学ⅠAのことばを見つける", () => {
-    expect(suggestTerm("外接円の半径")).toBe("t-sinlaw");
-    expect(suggestTerm("必要十分条件")).toBe("t-condition");
-    expect(suggestTerm("条件付き確率")).toBe("t-cond");
-    expect(suggestTerm("相関係数")).toBe("t-corr");
-    expect(suggestTerm("四分位範囲")).toBe("t-box");
-    expect(suggestTerm("同一円周上")).toBe("t-circle");
-    expect(suggestTerm("最大公約数")).toBe("t-gcd");
-    expect(suggestTerm("少なくとも1回")).toBe("t-atleast");
-  });
-
-  /** ことばだけの着眼点でできた、ためしの問題 */
-  const trial = (pairs: [string, string][]) =>
-    expandProblem({
-      id: "trial",
-      title: "",
-      unit: "",
-      segments: pairs.map(([text], i) => ({ text, fragmentId: `f${i + 1}` })),
-      fragments: pairs.map(([, term], i) => ({ id: `f${i + 1}`, priority: i + 1, term })),
-      associations: [],
-      combinations: [],
-      skeleton: [],
-      solution: [],
-    });
-
-  it("「三角形の面積」の「底辺×高さ÷2」は、三角比があるとはじける", () => {
-    const p = trial([["面積", "t-area"], ["sin", "t-trig"]]);
-    const base = p.associations.find((a) => a.id === lexId("f1", "lx-area-base"))!;
-    expect(rejectionOf(base, ["f1", "f2"])?.reason).toContain("sin");
-    expect(validateProblem(p)).toEqual([]);
-  });
-
-  it("「確率」の「表や樹形図で書き出す」は、くり返しの試行があるとはじける", () => {
-    const p = trial([["確率", "t-prob"], ["繰り返し", "t-repeat"]]);
-    const list = p.associations.find((a) => a.id === lexId("f1", "lx-prob-list"))!;
-    expect(rejectionOf(list, ["f1", "f2"])?.reason).toContain("反復試行");
-  });
-
-  it("「確率の積」は、条件付き確率の問題ではじける", () => {
-    const p = trial([["同時に", "t-together"], ["条件付き確率", "t-cond"]]);
-    const product = p.associations.find((a) => a.id === lexId("f1", "lx-together-product"))!;
-    expect(rejectionOf(product, ["f1", "f2"])).toBeDefined();
-  });
 
   it("どのことばも、ことばだけで問題を作れる（連想が1つ以上出て、データとして正しい）", () => {
-    for (const t of terms) {
-      const p = trial([[t.label, t.id]]);
+    for (const t of lex.terms) {
+      const p = expandProblem(trial([[t.label, t.id]]), lex);
       expect(p.associations.length, t.id).toBeGreaterThan(0);
       expect(validateProblem(p), t.id).toEqual([]);
     }
+  });
+});
+
+describe("辞書のページで見せること", () => {
+  it("ことばごとに、解き方の起こりやすさと、よく一緒に出ることばが分かる", () => {
+    const profile = termProfile("t-choose", lex);
+    expect(profile.n).toBe(corpusOf(lex).byTerm.get("t-choose")!.length);
+    expect(profile.methods[0].entry?.method).toBe("m-comb");
+    expect(profile.together.map((x) => x.term.id)).toContain("t-ways");
   });
 });

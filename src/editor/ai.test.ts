@@ -33,7 +33,7 @@ describe("AIの下書き", () => {
     const prompt = buildPrompt("$x^2=4$ を解け。", "", patterns, problems[0]);
     expect(prompt).toContain("$x^2=4$ を解け。");
     expect(prompt).toContain("complete-square");
-    expect(prompt).toContain("t-minmax");
+    expect(prompt).toContain("t-maxmin");
     expect(prompt).toContain("微分");
     expect(prompt).toContain('"skeleton"');
     expect(prompt).not.toContain("参考にする解答");

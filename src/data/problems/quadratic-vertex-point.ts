@@ -38,12 +38,13 @@ export const vertexPoint: Problem = {
     },
     {
       "id": "f2",
-      "priority": 2
+      "priority": 2,
+      "term": "t-pass"
     },
     {
       "id": "f3",
       "priority": 3,
-      "term": "t-find"
+      "term": "t-findfn"
     }
   ],
   "associations": [

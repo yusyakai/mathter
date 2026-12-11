@@ -1,38 +1,22 @@
 import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { builtinLexicon } from "../data/lexicon";
 import { builtinProblems, useCustomProblems } from "../library";
-import { validateLexicon } from "../lexicon";
+import {
+  corpusOf,
+  entryDetail,
+  entryEffects,
+  entryTitle,
+  LARGE_P,
+  SMALL_P,
+  termProfile,
+  validateLexicon,
+  type Stat,
+} from "../lexicon";
 import { affectedProblems, lexiconChanges } from "../lexiconDiff";
 import { discardDraft, draftIsStale, formatLexicon, parseLexicon, saveDraft, useDevState } from "../lexiconStore";
-import type { LexEntry, LexiconData, Problem, Vector } from "../types";
-import { AxesPanel, EntryForm, Impact, TermForm } from "./LexiconForms";
+import type { LexEntry, LexiconData, Problem, Term } from "../types";
+import { EntryForm, ExampleList, ExamplesPanel, Impact, MethodsPanel, TermForm } from "./LexiconForms";
 import { Rich } from "./Rich";
-
-/** 軸ごとの近さを、横棒で見せる（右に伸びるほど近い、左に伸びるほど遠い）。 */
-function Bars({ vector, reasons, lex }: { vector: Vector; reasons?: LexEntry["reasons"]; lex: LexiconData }) {
-  const list = Object.entries(vector).sort((a, b) => b[1] - a[1]);
-  return (
-    <ul className="lex-bars">
-      {list.map(([axis, v]) => (
-        <li key={axis} className={v < 0 ? "is-far" : ""}>
-          <span className="lex-axis">{lex.axes.find((a) => a.id === axis)?.label ?? axis}</span>
-          <span className="lex-track" aria-hidden="true">
-            <span
-              className="lex-fill"
-              style={v >= 0 ? { left: "50%", width: `${v * 50}%` } : { right: "50%", width: `${-v * 50}%` }}
-            />
-          </span>
-          <span className="lex-value">{v > 0 ? `+${v}` : v}</span>
-          {v < 0 && reasons?.[axis] && (
-            <span className="lex-reason">
-              消える理由：<Rich text={reasons[axis]} />
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** 単元へ飛ぶ（画面の切り替えに # を使っているので、ふつうのリンクの代わりにスクロールする） */
 function jump(e: MouseEvent<HTMLAnchorElement>, index: number) {
@@ -48,6 +32,40 @@ function download(lex: LexiconData) {
   a.download = "lexicon.json";
   a.click();
   URL.revokeObjectURL(url);
+}
+
+const sizeOf = (p: number) => (p >= LARGE_P ? "large" : p <= SMALL_P ? "small" : "medium");
+
+/** 起こりやすさ（例のうち、その解き方を使った割合）を横棒で見せる。 */
+function Meter({ stat }: { stat: Stat }) {
+  return (
+    <span className="lex-meter">
+      <span className="lex-track" aria-hidden="true">
+        <span className="lex-fill" style={{ width: `${Math.round(stat.p * 100)}%` }} />
+      </span>
+      <span className="lex-value">
+        {Math.round(stat.p * 100)}%（{stat.n}問のうち{stat.k}問）
+      </span>
+    </span>
+  );
+}
+
+const label = (t: Term) => `「${t.label.replace(/\$/g, "")}」`;
+
+/** ほかのことばがあると、この連想がどう変わるか。 */
+function Effects({ entry, lex }: { entry: LexEntry; lex: LexiconData }) {
+  const effects = useMemo(() => entryEffects(entry, lex), [entry, lex]);
+  const grow = effects.filter((x) => x.shift > 0);
+  const shrink = effects.filter((x) => x.shift < 0 && !x.pops);
+  const pop = effects.filter((x) => x.pops);
+  if (effects.length === 0) return null;
+  return (
+    <ul className="lex-effects">
+      {grow.length > 0 && <li className="is-grow">大きくなる：{grow.map((x) => label(x.term)).join("")}があるとき</li>}
+      {shrink.length > 0 && <li className="is-shrink">小さくなる：{shrink.map((x) => label(x.term)).join("")}があるとき</li>}
+      {pop.length > 0 && <li className="is-pop">はじける：{pop.map((x) => label(x.term)).join("")}があるとき</li>}
+    </ul>
+  );
 }
 
 /** 開発用：直した辞書の状態、変更点、書き出し・読み込み。 */
@@ -74,7 +92,7 @@ function DevBar({ lex, edited, problems }: { lex: LexiconData; edited: boolean; 
       <p className="guide">
         {edited
           ? "この端末で直した辞書を使っています。この端末の学習画面・問題を作る画面も、この辞書で動きます（ほかの人の画面は変わりません）。"
-          : "「直す」「連想を足す」などで直すと、この端末にだけ保存されます。ほかの人の画面は変わりません。"}
+          : "直したり、問題文の例を足したりすると、この端末にだけ保存されます。ほかの人の画面は変わりません。"}
         書き出したファイル（lexicon.json）を Claude Code に渡すと、アプリの辞書として取り込めます。
       </p>
       {edited && draftIsStale() && (
@@ -154,13 +172,157 @@ function DevBar({ lex, edited, problems }: { lex: LexiconData; edited: boolean; 
 }
 
 type Editing =
-  | { kind: "entry"; id?: string; term: string }
+  | { kind: "entry"; id?: string; term: string; method?: string }
   | { kind: "term"; id?: string; unit: string };
 
+interface TermPanelProps {
+  term: Term;
+  lex: LexiconData;
+  dev: boolean;
+  problems: Problem[];
+  before?: LexiconData;
+  editing: Editing | null;
+  setEditing: (e: Editing | null) => void;
+  save: (next: LexiconData) => void;
+}
+
+/** ことば1つ：連想（解き方）ごとの起こりやすさ、ほかのことばによる変化、一緒に出ることば、もとにした例。 */
+function TermPanel({ term: t, lex, dev, problems, before, editing, setEditing, save }: TermPanelProps) {
+  const [impact, setImpact] = useState(false);
+  const profile = useMemo(() => termProfile(t.id, lex), [t.id, lex]);
+  const examples = useMemo(() => {
+    const ids = new Set((corpusOf(lex).byTerm.get(t.id) ?? []).map((d) => d.id));
+    return lex.examples.filter((x) => ids.has(x.id));
+  }, [t.id, lex]);
+  const is = (e: Editing) => JSON.stringify(e) === JSON.stringify(editing);
+  const termEdit: Editing = { kind: "term", id: t.id, unit: t.unit };
+  const newEntry: Editing = { kind: "entry", term: t.id };
+  const linked = profile.methods.filter((m) => m.entry);
+  const unlinked = profile.methods.filter((m) => !m.entry);
+  const removeExample = (id: string) => save({ ...lex, examples: lex.examples.filter((x) => x.id !== id) });
+
+  return (
+    <section className="panel lex-term" data-term={t.id}>
+      <h2>
+        <span className="flow-label">
+          <Rich text={t.label} />
+        </span>
+        <span className="count">
+          {t.aliases.length > 0 ? `問題文で：${t.aliases.join("、")}` : "問題文の書き方は決まっていない"}。例{profile.n}問
+        </span>
+      </h2>
+      {dev && (
+        <div className="toolbar">
+          <button type="button" className="hint-button" onClick={() => setEditing(termEdit)}>
+            ことばを直す
+          </button>
+          <button type="button" className="hint-button" onClick={() => setEditing(newEntry)}>
+            連想を足す
+          </button>
+          <button type="button" className="hint-button" aria-expanded={impact} onClick={() => setImpact(!impact)}>
+            問題での出方
+          </button>
+        </div>
+      )}
+      {dev && is(termEdit) && <TermForm lex={lex} term={t} unit={t.unit} problems={problems} onSave={save} onCancel={() => setEditing(null)} />}
+      {dev && impact && <Impact problems={problems} termId={t.id} lex={lex} before={before} />}
+      <ul className="lex-entries">
+        {linked.map(({ entry, stat }) => {
+          const e = entry!;
+          const entryEdit: Editing = { kind: "entry", id: e.id, term: t.id };
+          return (
+            <li key={e.id} className="lex-entry">
+              {dev && is(entryEdit) ? (
+                <EntryForm lex={lex} entry={e} termId={t.id} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
+              ) : (
+                <>
+                  <div className="lex-entry-head">
+                    <span className={`lex-chip is-${sizeOf(stat.p)}`}>
+                      <Rich text={entryTitle(e, lex)} />
+                    </span>
+                    <Meter stat={stat} />
+                    {dev && (
+                      <button type="button" className="hint-button" onClick={() => setEditing(entryEdit)}>
+                        直す
+                      </button>
+                    )}
+                  </div>
+                  <p className="lex-detail">
+                    <Rich text={entryDetail(e, lex)} />
+                  </p>
+                  <Effects entry={e} lex={lex} />
+                </>
+              )}
+            </li>
+          );
+        })}
+        {dev && editing?.kind === "entry" && !editing.id && editing.term === t.id && (
+          <li className="lex-entry">
+            <EntryForm
+              lex={lex}
+              termId={t.id}
+              methodId={editing.method}
+              problems={problems}
+              onSave={save}
+              onCancel={() => setEditing(null)}
+            />
+          </li>
+        )}
+      </ul>
+      {dev && unlinked.length > 0 && (
+        <div className="lex-unlinked">
+          <span className="field-label">例では使われているが、連想にない解き方</span>
+          <ul className="lex-list">
+            {unlinked.map(({ method, stat }) => (
+              <li key={method.id}>
+                <span className="lex-chip">
+                  <Rich text={method.title} />
+                </span>
+                <span className="lex-size">
+                  {stat.n}問のうち{stat.k}問
+                </span>
+                <button
+                  type="button"
+                  className="hint-button"
+                  onClick={() => setEditing({ kind: "entry", term: t.id, method: method.id })}
+                >
+                  連想に足す
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(profile.together.length > 0 || profile.similar.length > 0) && (
+        <dl className="lex-near">
+          {profile.together.length > 0 && (
+            <>
+              <dt>よく一緒に出ることば</dt>
+              <dd>{profile.together.map((x) => `${label(x.term)}${x.n}問`).join("、")}</dd>
+            </>
+          )}
+          {profile.similar.length > 0 && (
+            <>
+              <dt>解き方が似ていることば</dt>
+              <dd>{profile.similar.map((x) => label(x.term)).join("、")}</dd>
+            </>
+          )}
+        </dl>
+      )}
+      {examples.length > 0 && (
+        <details className="lex-example-box">
+          <summary>もとにした問題文の例（{examples.length}問）</summary>
+          <ExampleList lex={lex} examples={examples} onRemove={dev ? removeExample : undefined} />
+        </details>
+      )}
+    </section>
+  );
+}
+
 /**
- * 連想辞書。よく出ることばごとの連想と、その近さ（軸ごとの向き）を見る。
- * 問題の着眼点をことばにひも付けると、ここの連想が自動で出て、ほかの着眼点と遠いものははじける。
- * 開発用の機能を入れた端末では、ここで辞書を直せる。
+ * 連想辞書。よく出ることばごとに、思い浮かぶ解き方と、その起こりやすさを見る。
+ * 起こりやすさは、問題文の例から数える（手で決めない）。例を足すたびに計算し直す。
+ * 開発用の機能を入れた端末では、ここで辞書を直したり、問題文の例を足したりできる。
  */
 export function LexiconPage() {
   const { dev, draft, active } = useDevState();
@@ -168,24 +330,24 @@ export function LexiconPage() {
   const custom = useCustomProblems();
   const problems = useMemo(() => [...builtinProblems, ...custom], [custom]);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [impact, setImpact] = useState<string | null>(null);
   const units = [...new Set(lex.terms.map((t) => t.unit))];
 
   const save = (next: LexiconData) => {
     saveDraft(next);
     setEditing(null);
   };
-  const isEditing = (e: Editing) => JSON.stringify(e) === JSON.stringify(editing);
 
   return (
     <main className="page">
       <p className="guide">
-        よく出ることばごとに、思い浮かぶ連想をまとめた辞書です。問題を作るとき、着眼点をここのことばにひも付けるだけで、連想のシャボン玉が自動で出ます。
+        よく出ることばごとに、思い浮かぶ解き方をまとめた辞書です。問題を作るとき、着眼点をここのことばにひも付けるだけで、連想のシャボン玉が自動で出ます。ことばは、問題文に書いてある言い方のまま（「並べる」「選ぶ」「接線」など）にしています。
       </p>
       <p className="guide">
-        連想ごとに、いくつかの「軸」との近さを −1〜1 で付けています（生成AIが、ことばの意味の近さを多くの数の組で表すのと同じ考え方を、先生が読める軸にしたものです）。問題のほかの着眼点のことばと遠い（赤い）連想は、その着眼点を見つけるとはじけて消えます。問題の中身と遠い連想は、はじめから出しません。「よく思い浮かぶ」の印があるものは、遠くても一度出して、はじけさせます。
+        起こりやすさは手で決めず、問題文の例（いま{lex.examples.length}問）から数えます。あることばが出てくる例のうち、その解き方を使った割合が大きいほど、シャボン玉は大きく出ます。ほかのことばが一緒にあると割合が変わり、大きくなったり小さくなったりします。そのことばがあるとほとんど使わない解き方は、はじけます。例を足すたびに計算し直します（生成AIが、たくさんの文章から、ことばどうしの近さを作るのと似た考え方です）。
       </p>
       {dev && <DevBar lex={lex} edited={!!draft} problems={problems} />}
+      {dev && <ExamplesPanel lex={lex} onSave={saveDraft} />}
+      {dev && <MethodsPanel lex={lex} onSave={saveDraft} />}
       <nav className="lex-units" aria-label="単元">
         {units.map((u, i) => (
           <a key={u} href={`#lex-${i}`} onClick={(e) => jump(e, i)}>
@@ -198,80 +360,21 @@ export function LexiconPage() {
           <h2 className="page-heading">{unit}</h2>
           {lex.terms
             .filter((t) => t.unit === unit)
-            .map((t) => {
-              const entries = lex.entries.filter((e) => e.term === t.id);
-              const termEdit: Editing = { kind: "term", id: t.id, unit };
-              const newEntry: Editing = { kind: "entry", term: t.id };
-              return (
-                <section key={t.id} className="panel lex-term">
-                  <h2>
-                    <span className="flow-label">{t.label}</span>
-                    <span className="count">{t.aliases.length > 0 && `問題文で：${t.aliases.join("、")}`}</span>
-                  </h2>
-                  {dev && (
-                    <div className="toolbar">
-                      <button type="button" className="hint-button" onClick={() => setEditing(termEdit)}>
-                        ことばを直す
-                      </button>
-                      <button type="button" className="hint-button" onClick={() => setEditing(newEntry)}>
-                        連想を足す
-                      </button>
-                      <button
-                        type="button"
-                        className="hint-button"
-                        aria-expanded={impact === t.id}
-                        onClick={() => setImpact(impact === t.id ? null : t.id)}
-                      >
-                        問題での出方
-                      </button>
-                    </div>
-                  )}
-                  {dev && isEditing(termEdit) && (
-                    <TermForm lex={lex} term={t} unit={unit} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
-                  )}
-                  {dev && impact === t.id && (
-                    <Impact problems={problems} termId={t.id} lex={lex} before={draft ? builtinLexicon : undefined} />
-                  )}
-                  <ul className="lex-entries">
-                    {entries.map((e) => {
-                      const entryEdit: Editing = { kind: "entry", id: e.id, term: t.id };
-                      return (
-                        <li key={e.id} className="lex-entry">
-                          {dev && isEditing(entryEdit) ? (
-                            <EntryForm lex={lex} entry={e} termId={t.id} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
-                          ) : (
-                            <>
-                              <div className="lex-entry-head">
-                                <span className="lex-chip">
-                                  <Rich text={e.title} />
-                                </span>
-                                {e.common && <span className="status">よく思い浮かぶ</span>}
-                                {dev && (
-                                  <button type="button" className="hint-button" onClick={() => setEditing(entryEdit)}>
-                                    直す
-                                  </button>
-                                )}
-                              </div>
-                              <p className="lex-detail">
-                                <Rich text={e.detail} />
-                              </p>
-                              <Bars vector={e.vector} reasons={e.reasons} lex={lex} />
-                            </>
-                          )}
-                        </li>
-                      );
-                    })}
-                    {dev && isEditing(newEntry) && (
-                      <li className="lex-entry">
-                        <EntryForm lex={lex} termId={t.id} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
-                      </li>
-                    )}
-                  </ul>
-                </section>
-              );
-            })}
+            .map((t) => (
+              <TermPanel
+                key={t.id}
+                term={t}
+                lex={lex}
+                dev={dev}
+                problems={problems}
+                before={draft ? builtinLexicon : undefined}
+                editing={editing}
+                setEditing={setEditing}
+                save={save}
+              />
+            ))}
           {dev &&
-            (isEditing({ kind: "term", unit }) ? (
+            (editing?.kind === "term" && !editing.id && editing.unit === unit ? (
               <section className="panel lex-term">
                 <TermForm lex={lex} unit={unit} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
               </section>
@@ -282,20 +385,16 @@ export function LexiconPage() {
             ))}
         </section>
       ))}
-      {dev && (
-        <>
-          {isEditing({ kind: "term", unit: "" }) ? (
-            <section className="panel lex-term">
-              <TermForm lex={lex} unit="" problems={problems} onSave={save} onCancel={() => setEditing(null)} />
-            </section>
-          ) : (
-            <button type="button" className="hint-button" onClick={() => setEditing({ kind: "term", unit: "" })}>
-              ＋ 新しい単元のことばを足す
-            </button>
-          )}
-          <AxesPanel lex={lex} onSave={saveDraft} />
-        </>
-      )}
+      {dev &&
+        (editing?.kind === "term" && !editing.id && editing.unit === "" ? (
+          <section className="panel lex-term">
+            <TermForm lex={lex} unit="" problems={problems} onSave={save} onCancel={() => setEditing(null)} />
+          </section>
+        ) : (
+          <button type="button" className="hint-button" onClick={() => setEditing({ kind: "term", unit: "" })}>
+            ＋ 新しい単元のことばを足す
+          </button>
+        ))}
     </main>
   );
 }

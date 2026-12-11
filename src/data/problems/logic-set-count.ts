@@ -41,19 +41,22 @@ export const setCount: Problem = {
     {
       "id": "f3",
       "priority": 1,
-      "term": "t-set"
+      "term": "t-complement-set"
     },
     {
       "id": "f1",
-      "priority": 2
+      "priority": 2,
+      "term": "t-multiple"
     },
     {
       "id": "f2",
-      "priority": 3
+      "priority": 3,
+      "term": "t-multiple"
     },
     {
       "id": "f4",
-      "priority": 4
+      "priority": 4,
+      "term": "t-element"
     }
   ],
   "associations": [

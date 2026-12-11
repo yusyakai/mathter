@@ -46,11 +46,12 @@ export const conditional: Problem = {
     {
       "id": "f2",
       "priority": 2,
-      "term": "t-draw"
+      "term": "t-noreturn"
     },
     {
       "id": "f1",
-      "priority": 3
+      "priority": 3,
+      "term": "t-ball"
     },
     {
       "id": "f4",

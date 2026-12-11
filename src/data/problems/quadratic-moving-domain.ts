@@ -34,12 +34,12 @@ export const movingDomain: Problem = {
     {
       "id": "f3",
       "priority": 1,
-      "term": "t-minmax"
+      "term": "t-maxmin"
     },
     {
       "id": "f1",
       "priority": 2,
-      "term": "t-quad"
+      "term": "t-quadfn"
     },
     {
       "id": "f2",

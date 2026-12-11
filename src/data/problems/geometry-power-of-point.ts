@@ -6,7 +6,14 @@ export const powerOfPoint: Problem = {
   "unit": "数学Ａ 図形の性質",
   "segments": [
     {
-      "text": "円の2つの弦 $AB$、$CD$ が、"
+      "text": "円の"
+    },
+    {
+      "text": "2つの弦",
+      "fragmentId": "f4"
+    },
+    {
+      "text": " $AB$、$CD$ が、"
     },
     {
       "text": "円の内部の点 $P$ で交わっている",
@@ -34,7 +41,7 @@ export const powerOfPoint: Problem = {
     {
       "id": "f1",
       "priority": 1,
-      "term": "t-circle"
+      "term": "t-cross"
     },
     {
       "id": "f2",
@@ -43,6 +50,11 @@ export const powerOfPoint: Problem = {
     {
       "id": "f3",
       "priority": 3
+    },
+    {
+      "id": "f4",
+      "priority": 4,
+      "term": "t-chord"
     }
   ],
   "associations": [
@@ -110,7 +122,8 @@ export const powerOfPoint: Problem = {
       "id": "s1",
       "text": "方べきの定理より $PA\\cdot PB=PC\\cdot PD$",
       "fromFragments": [
-        "f1"
+        "f1",
+        "f4"
       ],
       "fromThoughts": [
         "a1"

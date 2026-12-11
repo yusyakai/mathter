@@ -45,12 +45,12 @@ export const cosineArea: Problem = {
     {
       "id": "f2",
       "priority": 2,
-      "term": "t-trig"
+      "term": "t-angle"
     },
     {
       "id": "f3",
       "priority": 3,
-      "term": "t-coslaw"
+      "term": "t-length"
     },
     {
       "id": "f4",

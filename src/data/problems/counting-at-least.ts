@@ -42,7 +42,8 @@ export const countAtLeast: Problem = {
     },
     {
       "id": "f2",
-      "priority": 2
+      "priority": 2,
+      "term": "t-choose"
     },
     {
       "id": "f1",
@@ -51,7 +52,7 @@ export const countAtLeast: Problem = {
     {
       "id": "f4",
       "priority": 4,
-      "term": "t-count"
+      "term": "t-ways"
     }
   ],
   "associations": [
@@ -84,6 +85,7 @@ export const countAtLeast: Problem = {
     {
       "id": "x1",
       "fragmentId": "f4",
+      "patternId": "permutation",
       "title": "順列 ${}_7\\mathrm{P}_3$",
       "detail": "7人から3人を並べる数。",
       "rejectedBy": [

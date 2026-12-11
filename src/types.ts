@@ -39,6 +39,8 @@ export interface Association {
    * 例：「最小値」→「微分」は、「2次関数」を見つけると消える（平方完成で足りるため）。
    */
   rejectedBy?: Rejection[];
+  /** 起こりやすさ（辞書から付く）。起こりにくいものほど、シャボン玉が小さい */
+  likely?: Likely;
 }
 
 /** 連想を消す着眼点と、その理由。 */
@@ -113,47 +115,73 @@ export interface Pattern {
 }
 
 /**
- * 連想辞書の「近さ」。軸ごとに −1〜1 の数で、正なら近い、負なら遠い。
- * 生成AIがことばを多次元の向きで表すのにならい、ここでは先生が読める軸だけを使う。
+ * 連想辞書の「解き方」。ことばから思い浮かべる連想の中身で、近さをはかる軸にもなる。
+ * 例：「順列」「組合せ」「余事象」。いくつものことばから同じ解き方が思い浮かぶ。
  */
-export type Vector = Record<string, number>;
-
-/** 近さをはかる軸（例：最大・最小、2次関数、微分）。 */
-export interface Axis {
+export interface Method {
   id: string;
-  label: string;
+  /** 単元（辞書のページで、まとめて見せる） */
+  unit: string;
+  /** シャボン玉に出す短い名前 */
+  title: RichText;
+  /** 思考する内容（思考ボードの雲をタップしたときに出る） */
+  detail: RichText;
+  /** 連想ノートに貯まる型（`src/data/patterns.ts`） */
+  patternId?: string;
+  graph?: GraphSpec;
 }
 
-/** 連想辞書のことば（例：「最大値・最小値」）。問題文の着眼点をこれにひも付ける。 */
+/** 連想辞書のことば。問題文に出てくる言い方（例：「何通り」「並べる」「接線」）。着眼点をこれにひも付ける。 */
 export interface Term {
   id: string;
   label: string;
-  /** 単元（辞書のページや選択欄で、まとめて見せる） */
+  /** 単元（辞書のページや選択欄で、まとめて見せる。いくつもの単元に出ることばは、よく出る単元に置く） */
   unit: string;
-  /** 問題文の中でこのことばだと見分けるための書き方（例：「最小値」「最大値」） */
+  /** 問題文の中でこのことばだと見分けるための書き方（例：「並べ」「並び」「並ぶ」）。言いかえず、問題文に出る形で書く */
   aliases: string[];
-  /** このことばが、どの軸に近いか */
-  vector: Vector;
+}
+
+/** 連想辞書の連想1つ：ことば → 解き方。 */
+export interface LexEntry {
+  id: string;
+  term: string;
+  method: string;
+  /** このことばのときだけの言い方（省くと、解き方のもの） */
+  title?: RichText;
+  detail?: RichText;
+}
+
+/**
+ * 近さを計算するもとにする、問題文の例。どのことばが出てきて、どの解き方を使ったかを数える。
+ * 例が増えるほど、ことばと解き方の近さ・ことばどうしの近さが変わる。
+ */
+export interface LexExample {
+  id: string;
+  /** 問題文（内蔵の問題なら省いて problem を書く） */
+  text?: RichText;
+  /** 内蔵の問題の id（問題文と着眼点のことばは、その問題からとる） */
+  problem?: string;
+  /** 書き方では見つからないが、この問題文にあることば */
+  terms?: string[];
+  /** 解くときに使う解き方 */
+  methods: string[];
+  /** 出どころ（自作・読み込んだ日など） */
+  source?: string;
 }
 
 /** 連想辞書の全体。`src/data/lexicon.json` と、辞書の編集で書き出すファイルがこの形。 */
 export interface LexiconData {
-  axes: Axis[];
+  methods: Method[];
   terms: Term[];
   entries: LexEntry[];
+  examples: LexExample[];
 }
 
-/** 連想辞書の連想1つ。ことばに付いていて、その問題の着眼点との近さで出したり消したりする。 */
-export interface LexEntry {
-  id: string;
-  term: string;
-  title: RichText;
-  detail: RichText;
-  vector: Vector;
-  /** 遠い軸ごとの、消える理由（例：quad → 「2次関数なら平方完成で足りる」） */
-  reasons?: Record<string, RichText>;
-  /** 生徒が思い浮かべやすいので、問題と遠くても一度は出す（そして、はじけさせる） */
-  common?: boolean;
-  patternId?: string;
-  graph?: GraphSpec;
+/**
+ * 辞書の連想の起こりやすさ（シャボン玉の大きさのもと）。対数オッズで、
+ * base はことばだけで見たとき、by は着眼点ごとに、その着眼点を見つけたときに足す値。
+ */
+export interface Likely {
+  base: number;
+  by?: Record<string, number>;
 }

@@ -35,8 +35,7 @@ export const inequality: Problem = {
     },
     {
       "id": "f2",
-      "priority": 2,
-      "term": "t-quad"
+      "priority": 2
     },
     {
       "id": "f3",

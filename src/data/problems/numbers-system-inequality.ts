@@ -38,7 +38,7 @@ export const systemInequality: Problem = {
     {
       "id": "f1",
       "priority": 1,
-      "term": "t-lineq"
+      "term": "t-simul-ineq"
     },
     {
       "id": "f2",
@@ -51,7 +51,7 @@ export const systemInequality: Problem = {
     {
       "id": "f4",
       "priority": 4,
-      "term": "t-int"
+      "term": "t-int-count"
     }
   ],
   "associations": [

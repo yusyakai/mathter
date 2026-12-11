@@ -47,11 +47,13 @@ export const intPart: Problem = {
     },
     {
       "id": "f3",
-      "priority": 3
+      "priority": 3,
+      "term": "t-fracpart"
     },
     {
       "id": "f4",
-      "priority": 4
+      "priority": 4,
+      "term": "t-value"
     }
   ],
   "associations": [

@@ -34,7 +34,7 @@ export const tangent: Problem = {
     {
       "id": "f2",
       "priority": 1,
-      "term": "t-tangent"
+      "term": "t-touch"
     },
     {
       "id": "f3",
@@ -44,7 +44,7 @@ export const tangent: Problem = {
     {
       "id": "f1",
       "priority": 3,
-      "term": "t-quad"
+      "term": "t-quadfn"
     }
   ],
   "associations": [

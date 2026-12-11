@@ -34,15 +34,17 @@ export const correlation: Problem = {
     {
       "id": "f3",
       "priority": 1,
-      "term": "t-corr"
+      "term": "t-corrcoef"
     },
     {
       "id": "f1",
-      "priority": 2
+      "priority": 2,
+      "term": "t-sd"
     },
     {
       "id": "f2",
-      "priority": 3
+      "priority": 3,
+      "term": "t-cov"
     }
   ],
   "associations": [

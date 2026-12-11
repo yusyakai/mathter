@@ -30,7 +30,8 @@ export const alwaysPositive: Problem = {
   "fragments": [
     {
       "id": "f1",
-      "priority": 1
+      "priority": 1,
+      "term": "t-all-real"
     },
     {
       "id": "f2",
@@ -39,7 +40,8 @@ export const alwaysPositive: Problem = {
     },
     {
       "id": "f3",
-      "priority": 3
+      "priority": 3,
+      "term": "t-param"
     }
   ],
   "associations": [

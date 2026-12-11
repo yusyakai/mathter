@@ -384,6 +384,13 @@ export const patterns: Pattern[] = [
     detail: "順番を区別しないときは組合せで数える。並べるときは順列。",
   },
   {
+    id: "permutation",
+    unit: PR,
+    trigger: "並べる・役がちがう（順番がある）",
+    idea: "順列 ${}_n\\mathrm{P}_r$",
+    detail: "順番や役を区別するときは順列で数える。「選ぶ」でも、選んだ人に委員長・副委員長などの役があれば順列。",
+  },
+  {
     id: "bisector-ratio",
     unit: G,
     trigger: "角の二等分線",

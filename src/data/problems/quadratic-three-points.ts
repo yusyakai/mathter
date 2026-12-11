@@ -38,7 +38,8 @@ export const threePoints: Problem = {
     },
     {
       "id": "f3",
-      "priority": 2
+      "priority": 2,
+      "term": "t-pass"
     },
     {
       "id": "f2",

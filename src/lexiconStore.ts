@@ -117,16 +117,20 @@ export function useDevState(): { dev: boolean; draft: LexiconData | undefined; a
 
 /**
  * 辞書を `src/data/lexicon.json` の形の文字列にする。
- * 軸・ことば・連想は1つ1行にして、変更したところが差分で見やすいようにする。
+ * 解き方・ことば・連想・問題文の例は1つ1行にして、変更したところが差分で見やすいようにする。
  */
 export function formatLexicon(data: LexiconData): string {
   const list = (items: unknown[]) => items.map((x) => "    " + JSON.stringify(x)).join(",\n");
-  return `{\n  "axes": [\n${list(data.axes)}\n  ],\n  "terms": [\n${list(data.terms)}\n  ],\n  "entries": [\n${list(data.entries)}\n  ]\n}\n`;
+  return (
+    `{\n  "methods": [\n${list(data.methods)}\n  ],\n  "terms": [\n${list(data.terms)}\n  ],\n` +
+    `  "entries": [\n${list(data.entries)}\n  ],\n  "examples": [\n${list(data.examples)}\n  ]\n}\n`
+  );
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 const isStr = (x: unknown): x is string => typeof x === "string";
-const isVector = (x: unknown) => isObj(x) && Object.values(x).every((v) => typeof v === "number");
+const isStrs = (x: unknown) => Array.isArray(x) && x.every(isStr);
+const optStr = (x: unknown) => x === undefined || isStr(x);
 
 /** 読み込んだファイルを辞書にする。形がちがうときは、その理由を返す。 */
 export function parseLexicon(text: string): LexiconData | string {
@@ -136,22 +140,42 @@ export function parseLexicon(text: string): LexiconData | string {
   } catch {
     return "ファイルの中身が読めません（JSON の形ではありません）。";
   }
-  if (!isObj(raw) || !Array.isArray(raw.axes) || !Array.isArray(raw.terms) || !Array.isArray(raw.entries)) {
-    return "辞書のファイルではありません（軸・ことば・連想の3つがありません）。";
+  if (isObj(raw) && Array.isArray(raw.axes)) return "古い形の辞書です（軸があります）。いまの形の辞書を読み込んでください。";
+  if (
+    !isObj(raw) ||
+    !Array.isArray(raw.methods) ||
+    !Array.isArray(raw.terms) ||
+    !Array.isArray(raw.entries) ||
+    !Array.isArray(raw.examples)
+  ) {
+    return "辞書のファイルではありません（解き方・ことば・連想・問題文の例の4つがありません）。";
   }
-  for (const a of raw.axes) if (!isObj(a) || !isStr(a.id) || !isStr(a.label)) return "軸の書き方がちがいます。";
-  for (const t of raw.terms) {
-    if (!isObj(t) || !isStr(t.id) || !isStr(t.label) || !isStr(t.unit) || !Array.isArray(t.aliases) || !t.aliases.every(isStr) || !isVector(t.vector)) {
-      return "ことばの書き方がちがいます。";
+  for (const m of raw.methods) {
+    if (!isObj(m) || !isStr(m.id) || !isStr(m.unit) || !isStr(m.title) || !isStr(m.detail) || !optStr(m.patternId)) {
+      return "解き方の書き方がちがいます。";
     }
+    if (m.graph !== undefined && !isObj(m.graph)) return "解き方のグラフの書き方がちがいます。";
+  }
+  for (const t of raw.terms) {
+    if (!isObj(t) || !isStr(t.id) || !isStr(t.label) || !isStr(t.unit) || !isStrs(t.aliases)) return "ことばの書き方がちがいます。";
   }
   for (const e of raw.entries) {
-    if (!isObj(e) || !isStr(e.id) || !isStr(e.term) || !isStr(e.title) || !isStr(e.detail) || !isVector(e.vector)) {
+    if (!isObj(e) || !isStr(e.id) || !isStr(e.term) || !isStr(e.method) || !optStr(e.title) || !optStr(e.detail)) {
       return "連想の書き方がちがいます。";
     }
-    if (e.reasons !== undefined && !(isObj(e.reasons) && Object.values(e.reasons).every(isStr))) return "連想の「消える理由」の書き方がちがいます。";
-    if (e.common !== undefined && typeof e.common !== "boolean") return "連想の「よく思い浮かぶ」の書き方がちがいます。";
-    if (e.patternId !== undefined && !isStr(e.patternId)) return "連想の型の書き方がちがいます。";
+  }
+  for (const x of raw.examples) {
+    if (
+      !isObj(x) ||
+      !isStr(x.id) ||
+      !optStr(x.text) ||
+      !optStr(x.problem) ||
+      !optStr(x.source) ||
+      !isStrs(x.methods) ||
+      (x.terms !== undefined && !isStrs(x.terms))
+    ) {
+      return "問題文の例の書き方がちがいます。";
+    }
   }
   return raw as unknown as LexiconData;
 }

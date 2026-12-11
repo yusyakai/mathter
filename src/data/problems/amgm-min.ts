@@ -31,12 +31,12 @@ export const amgmMin: Problem = {
     {
       "id": "f3",
       "priority": 1,
-      "term": "t-minmax"
+      "term": "t-maxmin"
     },
     {
       "id": "f2",
       "priority": 2,
-      "term": "t-sumprod"
+      "term": "t-recip-sum"
     },
     {
       "id": "f1",

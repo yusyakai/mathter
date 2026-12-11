@@ -1,3 +1,4 @@
+import { entriesOf, entryTitle } from "../lexicon";
 import { activeLexicon } from "../lexiconStore";
 import { snapSelection, type Draft, type Mark } from "./draft";
 import type { GraphSpec, Pattern, Problem } from "../types";
@@ -75,11 +76,12 @@ export function buildPrompt(
   patterns: Pattern[],
   example: Problem,
 ): string {
-  const { terms, entries: lexicon } = activeLexicon();
-  const termLines = terms
+  const lex = activeLexicon();
+  const termLines = lex.terms
     .map((t) => {
-      const ideas = lexicon.filter((e) => e.term === t.id).map((e) => e.title.replace(/\$/g, ""));
-      return `- ${t.id}: ${t.label}（辞書の連想：${ideas.join("、")}）`;
+      const ideas = entriesOf(t.id, lex).map((e) => entryTitle(e, lex).replace(/\$/g, ""));
+      const how = t.aliases.length > 0 ? `問題文で「${t.aliases.join("」「")}」` : "書き方は問題による";
+      return `- ${t.id}: ${t.label}（${how}。辞書の連想：${ideas.join("、")}）`;
     })
     .join("\n");
   const patternLines = patterns
@@ -97,7 +99,8 @@ mathter は「問題文のどこに目をつけ、そこから何を連想し、
 - unit: 単元（例：「数学Ⅰ 2次関数」）
 - text: 問題文。数式は $ で囲んだ LaTeX で書く
 - marks: 着眼点。問題文（text）の中の一部分を、そのままの文字列で書く。生徒が見るべき順に並べる。3〜5個
-  - 着眼点が下の「連想辞書のことば」にあたるときは、{"text": 着眼点の文字列, "term": ことばの id} と書く。そのことばの連想は辞書から自動で出て、いらないものも自動ではじけるので、associations には書かなくてよい
+  - 着眼点が下の「連想辞書のことば」にあたるときは、{"text": 着眼点の文字列, "term": ことばの id} と書く。そのことばの連想は辞書から自動で出て、起こりやすさで大きさが変わり、いらないものも自動ではじけるので、associations には書かなくてよい
+  - ことばは、問題文に書いてある言い方で選ぶ（「並べる」と書いてあれば「並べる」、「選ぶ」と書いてあれば「選ぶ」。解き方の名前に言いかえない）
 - associations: 着眼点から連想すること。辞書にない、この問題だけの連想を書く（辞書のことばにひも付けた着眼点は0個でもよい。そうでない着眼点は1個以上）。着眼点1つにつき5個まで。生徒がその語を見て思い浮かべそうなものを幅広く出す（正しい方針だけでなく、思い浮かびやすいが実は使わないものも入れる）
   - key: "A1" "A2" … の名前
   - mark: どの着眼点からの連想か（marks の文字列のどれか）

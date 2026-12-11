@@ -34,7 +34,7 @@ export const sineLaw: Problem = {
     {
       "id": "f3",
       "priority": 1,
-      "term": "t-sinlaw"
+      "term": "t-circumcircle"
     },
     {
       "id": "f1",
@@ -43,7 +43,7 @@ export const sineLaw: Problem = {
     {
       "id": "f2",
       "priority": 3,
-      "term": "t-trig"
+      "term": "t-angle"
     }
   ],
   "associations": [

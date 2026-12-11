@@ -76,8 +76,12 @@ export function rejectionOf(
   return association.rejectedBy?.find((r) => found.includes(r.fragmentId));
 }
 
-/** 連想の数の上限（1つの着眼点あたり）。 */
+/** 手で書く連想の数の上限（1つの着眼点あたり）。辞書から足す連想は数えない（すべて出す）。 */
 export const MAX_ASSOCIATIONS = 6;
+
+/** 辞書から足した連想の id（L:着眼点:連想）。 */
+export const lexId = (fragmentId: string, entryId: string) => `L:${fragmentId}:${entryId}`;
+export const isLexId = (id: string) => id.startsWith("L:");
 
 /** 問題データの参照切れなどを検査する。問題がなければ空配列。 */
 export function validateProblem(problem: Problem): string[] {
@@ -100,10 +104,11 @@ export function validateProblem(problem: Problem): string[] {
     thoughtIds.add(t.id);
   }
   for (const f of fragmentIds) {
-    const n = problem.associations.filter((a) => a.fragmentId === f).length;
+    const mine = problem.associations.filter((a) => a.fragmentId === f);
+    const n = mine.filter((a) => !isLexId(a.id)).length;
     // 連想辞書のことばにひも付いた着眼点は、手で書く連想がなくてもよい
     const termed = problem.fragments.some((x) => x.id === f && x.term);
-    if ((n < 1 && !termed) || n > MAX_ASSOCIATIONS) {
+    if ((mine.length < 1 && !termed) || n > MAX_ASSOCIATIONS) {
       errors.push(`着眼点 ${f} の連想は1〜${MAX_ASSOCIATIONS}個にする（現在 ${n}）`);
     }
   }

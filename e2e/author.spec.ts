@@ -108,7 +108,7 @@ test("模範の骨組みがなくても試せる。その問題では「配置�
   await expect(page.getByText("配置を確かめる")).toHaveCount(0);
 });
 
-test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出て、遠いものは消える", async ({ page }) => {
+test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出て、使わないものははじける", async ({ page }) => {
   await page.goto("/#/edit");
   await page.getByText("新しい問題を作る").click();
   await page.getByPlaceholder("例：文字を含む2次関数の最小値").fill("2次関数の最小値");
@@ -129,18 +129,18 @@ test("着眼点を辞書のことばにひも付けると、手で書かなく�
   }
   // 選んだ文字から、辞書のことばが自動で選ばれ、辞書の連想が一覧に出る
   const s3 = step(page, 3);
-  await expect(s3.locator(".block").nth(1).locator("select").first()).toHaveValue("t-minmax");
+  await expect(s3.locator(".block").nth(1).locator("select").first()).toHaveValue("t-maxmin");
   await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("微分");
-  await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("を見つけると消える");
+  await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("を見つけるとはじける");
   // 模範解答だけ入れれば試せる（連想は手で書いていない）
   await step(page, 6).getByText("＋ 行を足す").click();
   await step(page, 6).locator("textarea").first().fill("$y=(x+1)^2-1$ より、$x=-1$ で最小値 $-1$");
   await expect(page.locator(".editor-bar")).toContainText("この問題は試せます");
   await page.locator(".editor-bar a.primary").click();
   await fragment(page, "f2").click();
-  await expect(page.locator('.stage [data-thought="L:f2:lx-diff"]')).toBeVisible();
+  await expect(page.locator('.stage [data-thought="L:f2:maxmin.derivative"]')).toBeVisible();
   await fragment(page, "f1").click();
-  await expect(page.locator('[data-ghost="L:f2:lx-diff"]')).toBeVisible();
+  await expect(page.locator('[data-ghost="L:f2:maxmin.derivative"]')).toBeVisible();
 });
 
 test("長い連想には、直さなくてもよい注意が出る", async ({ page }) => {

@@ -35,7 +35,7 @@ describe("着眼点を選ぶ", () => {
     const first = addMark({ ...emptyDraft("x"), text }, 0, 4);
     if (!("draft" in first)) throw new Error("作れるはず");
     // 「2次関数」は連想辞書のことばなので、ひも付けておく
-    expect(first.draft.marks).toEqual([{ id: "f1", start: 0, end: 4, term: "t-quad" }]);
+    expect(first.draft.marks).toEqual([{ id: "f1", start: 0, end: 4, term: "t-quadfn" }]);
     expect("error" in addMark(first.draft, 2, 6)).toBe(true);
   });
 });
