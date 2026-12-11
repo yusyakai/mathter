@@ -495,6 +495,17 @@ export function checkAdditions(
           partial ? `書き方「${a}」は、資料では数式の一部にしかなく、押せる所になりません。` : `書き方「${a}」が、資料の文に見つかりません。`,
         );
       }
+      // 1文字の書き方は、ほかのことばの中にも見つかりやすい（「目」が「1枚目」にも）。ほかのことばで押せない所のうち、この書き方で押せる所を見せる
+      if ([...key].length === 1) {
+        const rest = lex.terms.map((x) => (x.id === t.id ? { ...x, aliases: x.aliases.filter((b) => normText(b) !== key) } : x));
+        const solo: LexiconData = { ...lex, terms: [...rest, { id: "x", label: "", unit: "", aliases: [a] }] };
+        const spots = new Set<string>();
+        for (const text of evidence) for (const s of wordSpans(text, solo)) if (s.term === "x") spots.add(text.slice(Math.max(0, s.start - 2), s.end + 2).replace(/\s+/g, " "));
+        if (spots.size > 0) {
+          const shown = [...spots].slice(0, 4).map((x) => `「${x}」`).join("");
+          warn("term", i, where, `書き方「${a}」は1文字なので、ほかのことばの中でも見つかります。この書き方で押せる所：${shown}${spots.size > 4 ? ` ほか${spots.size - 4}か所` : ""}`);
+        }
+      }
     }
   });
 

@@ -317,6 +317,13 @@ describe("問題文の辞書のことばは、着眼点にしなくても押せ�
     ]);
   });
 
+  it("会話や図の説明の「：」は、比にならない", () => {
+    expect(spans("太郎：2回目も赤玉である。［図：表］")).toEqual([
+      ["2回目", "t-nth"],
+      ["赤玉", "t-ball"],
+    ]);
+  });
+
   it.each(problems)("$id の問題文の辞書のことばは、すべて押せる（文字はそのまま）", (p) => {
     const out = spotProblem(p, lex);
     expect(out.segments.map((s) => s.text).join("")).toBe(p.segments.map((s) => s.text).join(""));

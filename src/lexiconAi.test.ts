@@ -139,6 +139,16 @@ describe("資料から辞書を作る道具", () => {
     expect(errors).toContain("数式の一部にしかなく");
   });
 
+  it("1文字の書き方は、ほかのことばの中で押せる所を知らせる", () => {
+    const qs = parseSource("# u\n\n## 自作-01-問1\nさいころを2回投げ、1回目に出た目を $a$ とする。\n");
+    const add = additions({ terms: [{ id: "new:face", label: "出た目", unit: "数学Ⅰ 2次関数", aliases: ["出た目", "目"] }] });
+    const warnings = whats(checkAdditions(add, current, qs).warnings);
+    expect(warnings).toContain("書き方「目」は1文字なので");
+    expect(warnings).toContain("回目");
+    // 同じことばの長い書き方（出た目）で押せる所は出さない
+    expect(warnings).not.toContain("出た目");
+  });
+
   it("根拠の例がない連想と、どのことばからも出ない「使わない解き方」は通らない", () => {
     const add = additions({ entries: [{ term: "new:cut", method: "new:root-diff" }, { term: "new:cut", method: "m-complete-square" }] });
     const errors = whats(checkAdditions(add, current, parseSource(source)).errors);
