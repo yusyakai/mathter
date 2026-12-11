@@ -5,6 +5,7 @@ import {
   type Current,
   checkAdditions,
   casesOfAdditions,
+  compareReport,
   copyScore,
   currentLexicon,
   exportCurrent,
@@ -137,6 +138,18 @@ describe("資料から辞書を作る道具", () => {
     const errors = whats(checkAdditions(add, current, parseSource(source)).errors);
     expect(errors).toContain("書き方「放物線」が、資料の文に見つかりません。");
     expect(errors).toContain("数式の一部にしかなく");
+  });
+
+  it("くらべの報告に、資料の問いごとのシャボン玉を出す（その問いから作った例は除いて数える）", () => {
+    const add = additions();
+    const lex = withAdditions(currentLexicon(current), add);
+    const qs = parseSource(source);
+    const rival = { name: "AI", add, lex, check: checkAdditions(add, current, qs), score: predict(lex, casesOfAdditions(add)) };
+    const now = currentLexicon(current);
+    const report = compareReport(current.unit, qs, now, predict(now, []), [rival]);
+    const part = report.split("## 資料の問いでの出方")[1].split("## はじけ方")[0];
+    expect(part).toContain("### 共テ-R7本-1A-2-(2)");
+    expect(part).toMatch(/\| AI \| [^|]*切り取る線分[^|]* \| [^|]*交点の差で長さ[◎○△]✓/);
   });
 
   it("1文字の書き方は、ほかのことばの中で押せる所を知らせる", () => {

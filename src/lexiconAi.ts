@@ -907,6 +907,43 @@ function popRules(lex: LexiconData, terms: Set<string>): string[] {
   return rules.sort((a, b) => b.n - a.n).map((r) => r.text);
 }
 
+interface QuestionBubbles {
+  words: string;
+  kept: string;
+  popped: string;
+}
+
+const SIZE_MARK = { large: "◎", medium: "○", small: "△" } as const;
+const SIZE_RANK = { large: 0, medium: 1, small: 2 } as const;
+const cellText = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+
+/** 問題文で辞書のことばをすべて見つけたときの、押せることば・残るシャボン玉（大きい順）・はじけるシャボン玉。used の解き方に ✓ を付ける。 */
+function bubblesOf(lex: LexiconData, text: string, used: Set<string>): QuestionBubbles {
+  const plan = planProblem(asProblem(text, []), lex);
+  const found = plan.map((f) => f.fragmentId);
+  const word = new Map(plan.map((f) => [f.fragmentId, f.term.label]));
+  const kept: { s: string; rank: number }[] = [];
+  const popped: string[] = [];
+  for (const f of plan) {
+    for (const r of f.results) {
+      if (r.outcome.kind !== "shown") continue;
+      const tick = used.has(r.entry.method) ? "✓" : "";
+      if (r.outcome.rejectedBy.length > 0) {
+        popped.push(`${r.title}${tick}（${r.outcome.rejectedBy.map((x) => `「${word.get(x.fragmentId) ?? ""}」`).join("")}で）`);
+      } else {
+        const size = likelySize(r.outcome.likely, found);
+        kept.push({ s: `${r.title}${SIZE_MARK[size]}${tick}`, rank: SIZE_RANK[size] });
+      }
+    }
+  }
+  kept.sort((a, b) => a.rank - b.rank);
+  return {
+    words: [...new Set(plan.map((f) => f.term.label))].join("・") || "—",
+    kept: kept.map((k) => k.s).join("・") || "—",
+    popped: popped.join("・") || "—",
+  };
+}
+
 /**
  * 今の辞書と、AIごとの結果をくらべる Markdown（資料の文は入れない）。
  * ことばの対応は、資料の問いの文で、同じ所を押せる所にしたかどうかで決める。
@@ -915,7 +952,7 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
   const unitTerms = now.terms.filter((t) => t.unit === unit);
   const unitTermIds = new Set(unitTerms.map((t) => t.id));
   const label = (lex: LexiconData, id: string) => lex.terms.find((t) => t.id === id)?.label ?? id;
-  const spans = (lex: LexiconData) => questions.map((q) => wordSpans(q.text, lex));
+  const spans = (lex: LexiconData) => questions.map((q) => wordSpans(withoutFigures(q.text), lex));
   const nowSpans = spans(now);
   const rivalSpans = rivals.map((r) => spans(r.lex));
   const own = (r: Rival, id: string) => id.startsWith("new:") || r.add.terms.some((t) => t.id === id);
@@ -1024,6 +1061,25 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
       const ids = g.filter((x) => x.i === i).map((x) => x.id);
       if (ids.length > 0) lines.push(`- ${r.name}（${ids.map((id) => label(r.lex, id)).join("・")}）：${entryLine(r.lex, ids)}`);
     });
+    lines.push("");
+  }
+
+  // 資料の問いでの出方
+  lines.push(
+    "## 資料の問いでの出方",
+    "",
+    "資料の問いの文で、辞書のことばをすべて見つけたときのシャボン玉。◎ 大きい、○ ふつう、△ 小さい。✓ は、そのAIがその問いの例で使うとした解き方。AIの辞書は、その問いから作った例を除いて数えた（ほかの問いの例だけで決まる出方）。",
+    "",
+  );
+  for (const q of questions) {
+    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | はじける |", "| --- | --- | --- | --- |");
+    const put = (name: string, x: QuestionBubbles) => lines.push(`| ${[name, x.words, x.kept, x.popped].map(cellText).join(" | ")} |`);
+    put("今の辞書", bubblesOf(now, withoutFigures(q.text), new Set()));
+    for (const r of rivals) {
+      const held: LexiconData = { ...r.lex, examples: r.lex.examples.filter((x) => x.source !== q.label) };
+      const used = new Set(r.add.examples.filter((x) => x.source === q.label).flatMap((x) => x.methods));
+      put(r.name, bubblesOf(held, withoutFigures(q.text), used));
+    }
     lines.push("");
   }
 
