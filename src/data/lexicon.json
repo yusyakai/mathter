@@ -1,9 +1,9 @@
 {
   "methods": [
-    {"id":"m-rationalize","unit":"数学Ⅰ 数と式","title":"分母の有理化","detail":"分母に $\\sqrt{\\ }$ があるときは、分母と分子に同じものを掛けて、分母を整数にする（$\\sqrt5-2$ なら $\\sqrt5+2$ を掛ける）。","patternId":"rationalize"},
+    {"id":"m-rationalize","unit":"数学Ⅰ 数と式","title":"分母の有理化","detail":"分母に $\\sqrt{\\ }$ があるときは、分母と分子に同じものを掛けて、分母を整数にする（$\\sqrt a-\\sqrt b$ なら $\\sqrt a+\\sqrt b$ を掛ける）。","patternId":"rationalize"},
     {"id":"m-square-compare","unit":"数学Ⅰ 数と式","title":"2乗して比べる","detail":"$\\sqrt{\\ }$ を含む正の数どうしは、2乗して大きさを比べられる。"},
-    {"id":"m-squeeze","unit":"数学Ⅰ 数と式","title":"整数ではさむ","detail":"$n\\le x<n+1$ となる整数 $n$ を見つけると、$x$ の整数部分は $n$。$\\sqrt{\\ }$ は近い平方数ではさむ（$2<\\sqrt5<3$）。","patternId":"int-part"},
-    {"id":"m-frac-part","unit":"数学Ⅰ 数と式","title":"小数部分＝もとの数−整数部分","detail":"小数部分は $0.236\\cdots$ のように書かず、もとの数から整数部分を引いた式で表す。","patternId":"frac-part"},
+    {"id":"m-squeeze","unit":"数学Ⅰ 数と式","title":"整数ではさむ","detail":"$n\\le x<n+1$ となる整数 $n$ を見つけると、$x$ の整数部分は $n$。$\\sqrt{\\ }$ は近い平方数ではさむ（$n^2<a<(n+1)^2$ なら $n<\\sqrt a<n+1$）。","patternId":"int-part"},
+    {"id":"m-frac-part","unit":"数学Ⅰ 数と式","title":"小数部分＝もとの数−整数部分","detail":"小数部分は小数で近似して書かず、もとの数から整数部分を引いた式で表す。","patternId":"frac-part"},
     {"id":"m-nested-root","unit":"数学Ⅰ 数と式","title":"2重根号を外す","detail":"$\\sqrt{a+b+2\\sqrt{ab}}=\\sqrt a+\\sqrt b$。中に $2\\sqrt{\\ }$ の形を作る。"},
     {"id":"m-simplify-first","unit":"数学Ⅰ 数と式","title":"式の形を整えてから代入","detail":"値をそのまま入れる前に、因数分解したり、分かっている式の形を作ったりすると、計算が楽になる。","patternId":"shape-before-substitute"},
     {"id":"m-symmetric","unit":"数学Ⅰ 数と式","title":"和と積で表す","detail":"$x^2+y^2=(x+y)^2-2xy$ のように、$x+y$ と $xy$ で表すと計算が楽になる。"},
