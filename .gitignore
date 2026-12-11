@@ -2,3 +2,5 @@ node_modules
 dist
 test-results
 playwright-report
+# 辞書づくりの資料（試験の問題文など。公開しない。docs/lexicon-ai/README.md）
+materials/
