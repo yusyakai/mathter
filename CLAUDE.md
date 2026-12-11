@@ -33,6 +33,7 @@ GitHub Pages（`https://yusyakai.github.io/mathter/`）。`.github/workflows/dep
 - `src/types.ts` 問題データと連想の型のデータ型
 - `src/data/patterns.ts` 連想の型（問題をまたいで共通の「きっかけ → 連想」）
 - `src/data/lexicon.json` 連想辞書（解き方・問題文に出ることば・ことば→解き方の連想・問題文の例。数学ⅠA全体。ことばの出どころは `docs/lexicon-sources.md`。`lexicon.ts` が読み込む）、`src/lexicon.ts` 辞書から問題の連想を足すロジック（問題文の辞書のことばを押せる所にし、問題文の例から起こりやすさを数えて大きさを決め、ほかの着眼点があるとほとんど使わない連想をはじけるようにする。その理由も返す）
+- `src/lexiconAi.ts` 資料からAIで作った辞書の足す分を扱う道具（今の辞書の書き出し、根拠・写しの確かめ、予測テスト、今の辞書とのくらべ。アプリでは使わず `npm run lexicon`（`scripts/lexicon-ai.mjs`）から使う。手順は `docs/lexicon-ai/README.md`）
 - `src/lexiconStore.ts` 開発用の機能（`#/dev` で入れる。入れた端末では `#/lexicon` で辞書を直したり問題文の例を足したりでき、直した辞書はその端末にだけ保存して学習画面にも効く。lexicon.json の形で書き出す）、`src/lexiconDiff.ts` 辞書の変更点と問題での出方の変化、`src/components/LexiconPage.tsx` `LexiconForms.tsx` `DevPage.tsx` その画面
 - `src/data/problems/` 内蔵する問題（1問1ファイル、`index.ts` に登録）
 - `src/thoughts.ts` 考えの組み合わせ、問題データ検査のロジック（画面に依存しない）
