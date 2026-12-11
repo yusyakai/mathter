@@ -149,6 +149,9 @@ describe("資料から辞書を作る道具", () => {
     const report = compareReport(current.unit, qs, now, predict(now, []), [rival]);
     const part = report.split("## 資料の問いでの出方")[1].split("## はじけ方")[0];
     expect(part).toContain("### 共テ-R7本-1A-2-(2)");
+    // 1問あたりの数のまとめ（AIは ✓ の割合も）
+    expect(part).toMatch(/\| 今の辞書 \| [\d.]+ \| [\d.]+ \| [\d.]+ \| [\d.]+ \| — \| — \| — \| — \|$/m);
+    expect(part).toMatch(/\| AI \| [\d.]+ \| [\d.]+ \| [\d.]+ \| [\d.]+ \| \d+% \| \d+% \| \d+% \| (\d+%|—) \|$/m);
     expect(part).toMatch(/\| AI \| [^|]*切り取る線分[^|]* \| [^|]*交点の差で長さ[◎○△]✓/);
   });
 

@@ -922,6 +922,8 @@ interface QuestionBubbles {
   words: string;
   kept: string;
   popped: string;
+  /** 数（押せることば・残る玉・そのうち大きい玉・はじける玉、✓ の解き方の数と、そのうち大きく残る・はじける・出ない数） */
+  n: { words: number; kept: number; large: number; largeUsed: number; popped: number; used: number; usedLarge: number; usedPopped: number; usedMissing: number };
 }
 
 const SIZE_MARK = { large: "◎", medium: "○", small: "△" } as const;
@@ -933,25 +935,41 @@ function bubblesOf(lex: LexiconData, text: string, used: Set<string>): QuestionB
   const plan = planProblem(asProblem(text, []), lex);
   const found = plan.map((f) => f.fragmentId);
   const word = new Map(plan.map((f) => [f.fragmentId, f.term.label]));
-  const kept: { s: string; rank: number }[] = [];
-  const popped: string[] = [];
+  const kept: { s: string; rank: number; method: string }[] = [];
+  const popped: { s: string; method: string }[] = [];
+  const appears = new Set<string>();
   for (const f of plan) {
     for (const r of f.results) {
+      appears.add(r.entry.method);
       if (r.outcome.kind !== "shown") continue;
       const tick = used.has(r.entry.method) ? "✓" : "";
       if (r.outcome.rejectedBy.length > 0) {
-        popped.push(`${r.title}${tick}（${r.outcome.rejectedBy.map((x) => `「${word.get(x.fragmentId) ?? ""}」`).join("")}で）`);
+        popped.push({ s: `${r.title}${tick}（${r.outcome.rejectedBy.map((x) => `「${word.get(x.fragmentId) ?? ""}」`).join("")}で）`, method: r.entry.method });
       } else {
         const size = likelySize(r.outcome.likely, found);
-        kept.push({ s: `${r.title}${SIZE_MARK[size]}${tick}`, rank: SIZE_RANK[size] });
+        kept.push({ s: `${r.title}${SIZE_MARK[size]}${tick}`, rank: SIZE_RANK[size], method: r.entry.method });
       }
     }
   }
   kept.sort((a, b) => a.rank - b.rank);
+  const keptMethods = new Set(kept.map((k) => k.method));
+  const largeMethods = new Set(kept.filter((k) => k.rank === 0).map((k) => k.method));
+  const words = [...new Set(plan.map((f) => f.term.label))];
   return {
-    words: [...new Set(plan.map((f) => f.term.label))].join("・") || "—",
+    words: words.join("・") || "—",
     kept: kept.map((k) => k.s).join("・") || "—",
-    popped: popped.join("・") || "—",
+    popped: popped.map((p) => p.s).join("・") || "—",
+    n: {
+      words: words.length,
+      kept: kept.length,
+      large: kept.filter((k) => k.rank === 0).length,
+      largeUsed: kept.filter((k) => k.rank === 0 && used.has(k.method)).length,
+      popped: popped.length,
+      used: used.size,
+      usedLarge: [...used].filter((m) => largeMethods.has(m)).length,
+      usedPopped: [...used].filter((m) => !keptMethods.has(m) && popped.some((p) => p.method === m)).length,
+      usedMissing: [...used].filter((m) => !appears.has(m)).length,
+    },
   };
 }
 
@@ -1082,17 +1100,39 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
     "資料の問いの文で、辞書のことばをすべて見つけたときのシャボン玉。◎ 大きい、○ ふつう、△ 小さい。✓ は、そのAIがその問いの例で使うとした解き方。AIの辞書は、その問いから作った例を除いて数えた（ほかの問いの例だけで決まる出方）。",
     "",
   );
-  for (const q of questions) {
-    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | はじける |", "| --- | --- | --- | --- |");
-    const put = (name: string, x: QuestionBubbles) => lines.push(`| ${[name, x.words, x.kept, x.popped].map(cellText).join(" | ")} |`);
-    put("今の辞書", bubblesOf(now, withoutFigures(q.text), new Set()));
-    for (const r of rivals) {
+  const nowRows = questions.map((q) => bubblesOf(now, withoutFigures(q.text), new Set()));
+  const rivalRows = rivals.map((r) =>
+    questions.map((q) => {
       const held: LexiconData = { ...r.lex, examples: r.lex.examples.filter((x) => x.source !== q.label) };
       const used = new Set(r.add.examples.filter((x) => x.source === q.label).flatMap((x) => x.methods));
-      put(r.name, bubblesOf(held, withoutFigures(q.text), used));
-    }
+      return bubblesOf(held, withoutFigures(q.text), used);
+    }),
+  );
+  // どの辞書も同じ資料の問いで数えるので、AIどうし・今の辞書とくらべられる
+  const total = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => rows.reduce((a, x) => a + f(x.n), 0);
+  const avg = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => (total(rows, f) / Math.max(1, rows.length)).toFixed(1);
+  const share = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => pct(total(rows, f), total(rows, (n) => n.used));
+  lines.push(
+    "1問あたりの数（資料の問いで数えたので、辞書どうしでくらべられる）。✓ の割合は、そのAIが使うとした解き方のうち、大きく残る・はじける・出ないもの。最後の列は、大きい玉のうち ✓ のもの。",
+    "",
+    "| 辞書 | 押せることば | 残る玉 | うち大きい玉 | はじける玉 | ✓が大きく残る | ✓がはじける | ✓が出ない | 大きい玉のうち✓ |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...[["今の辞書", nowRows] as const, ...rivals.map((r, i) => [r.name, rivalRows[i]] as const)].map(([name, rows]) => {
+      const ticks =
+        name === "今の辞書"
+          ? ["—", "—", "—", "—"]
+          : [share(rows, (n) => n.usedLarge), share(rows, (n) => n.usedPopped), share(rows, (n) => n.usedMissing), pct(total(rows, (n) => n.largeUsed), total(rows, (n) => n.large))];
+      return `| ${name} | ${avg(rows, (n) => n.words)} | ${avg(rows, (n) => n.kept)} | ${avg(rows, (n) => n.large)} | ${avg(rows, (n) => n.popped)} | ${ticks.join(" | ")} |`;
+    }),
+    "",
+  );
+  questions.forEach((q, k) => {
+    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | はじける |", "| --- | --- | --- | --- |");
+    const put = (name: string, x: QuestionBubbles) => lines.push(`| ${[name, x.words, x.kept, x.popped].map(cellText).join(" | ")} |`);
+    put("今の辞書", nowRows[k]);
+    rivals.forEach((r, i) => put(r.name, rivalRows[i][k]));
     lines.push("");
-  }
+  });
 
   // はじけ方
   lines.push("## はじけ方（例から言えるもの）", "");
