@@ -2,7 +2,17 @@ import { useMemo, useState } from "react";
 import { patterns } from "../data/patterns";
 import { displayLength, TITLE_GUIDE } from "../editor/draft";
 import { builtinProblems } from "../library";
-import { chance, corpusOf, entriesOf, entryTitle, findTerms, methodOf, termOf, validateLexicon } from "../lexicon";
+import {
+  chance,
+  corpusOf,
+  entriesOf,
+  entryTitle,
+  findTerms,
+  fragmentText,
+  methodOf,
+  termOf,
+  validateLexicon,
+} from "../lexicon";
 import { freshId, outcomeText, sameOutcome, termUses } from "../lexiconDiff";
 import type { LexEntry, LexExample, LexiconData, Method, Problem, Term } from "../types";
 import { Rich } from "./Rich";
@@ -125,7 +135,7 @@ export function Impact({
         <li key={`${u.problem.id}-${u.fragmentId}`}>
           <a href={`#/p/${encodeURIComponent(u.problem.id)}`}>{u.problem.title}</a>
           <span className="impact-fragment">
-            着眼点「<Rich text={u.problem.segments.filter((s) => s.fragmentId === u.fragmentId).map((s) => s.text).join("")} />」
+            着眼点「<Rich text={fragmentText(u.problem, u.fragmentId)} />」
           </span>
           <ul>
             {u.results
@@ -137,10 +147,10 @@ export function Impact({
                     <span className="lex-chip">
                       <Rich text={r.title} />
                     </span>{" "}
-                    <Rich text={outcomeText(r.outcome, u.problem)} />
+                    <Rich text={outcomeText(r.outcome, u.problem, u.fragmentId)} />
                     {changed && (
                       <span className="impact-before">
-                        （前は：{r.before ? <Rich text={outcomeText(r.before, u.problem)} /> : "辞書になかった"}）
+                        （前は：{r.before ? <Rich text={outcomeText(r.before, u.problem, u.fragmentId)} /> : "辞書になかった"}）
                       </span>
                     )}
                   </li>

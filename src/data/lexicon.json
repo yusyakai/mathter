@@ -1196,6 +1196,18 @@
     {"id":"x-data-34","text":"8個のデータの平均値が $5$ である。このデータに値 $14$ を加えた9個のデータの平均値を求めよ。","methods":["m-mean-sum","m-data-count"]},
     {"id":"x-data-35","text":"5個のデータ $102,\\ 98,\\ 105,\\ 99,\\ 101$ の平均値を求めよ。","methods":["m-assumed-mean","m-mean-sum","m-data-count"]},
     {"id":"x-data-36","text":"10個のデータの平均値は $6$、中央値は $5$ である。このデータに値 $50$ を1つ加えると、平均値と中央値のどちらが大きく変わるか。","methods":["m-robust","m-mean-sum","m-data-count"]},
-    {"id":"x-data-37","text":"5個のデータのそれぞれの値を2倍して3を足すと、平均値と分散はどのように変わるか。","methods":["m-transform"]}
+    {"id":"x-data-37","text":"5個のデータのそれぞれの値を2倍して3を足すと、平均値と分散はどのように変わるか。","methods":["m-transform"]},
+    {"id":"x-quad-53","text":"放物線 $y=x^2$ と直線 $y=x+2$ の2つの交点を $A$、$B$ とする。線分 $AB$ の長さを求めよ。","methods":["m-simultaneous","m-pythag"]},
+    {"id":"x-geo-51","text":"長方形 $ABCD$ で $AB=3$、$AD=4$ とする。対角線 $AC$ と $BD$ の交点を $O$ とするとき、線分 $AO$ の長さを求めよ。","methods":["m-pythag"]},
+    {"id":"x-geo-52","text":"半径 $5$ の円 $O$ と、中心 $O$ からの距離が $3$ である直線との2つの交点を $A$、$B$ とする。弦 $AB$ の長さを求めよ。","methods":["m-chord-perp","m-pythag"]},
+    {"id":"x-geo-53","text":"台形 $ABCD$ は $AD\\parallel BC$、$AD=3$、$BC=6$ である。対角線 $AC$ と $BD$ の交点を $P$ とし、$AC=12$ のとき、線分 $AP$ の長さを求めよ。","methods":["m-similar","m-parallel-ratio"]},
+    {"id":"x-geo-54","text":"平行四辺形 $ABCD$ の辺 $BC$ の中点を $M$ とし、線分 $AM$ と対角線 $BD$ の交点を $P$ とする。$BD=9$ のとき、線分 $BP$ の長さを求めよ。","methods":["m-similar"]},
+    {"id":"x-trig-37","text":"三角形 $ABC$ で $AB=5$、$AC=3$、$\\angle A=120^\\circ$ とする。$\\angle A$ の二等分線と辺 $BC$ の交点を $D$ とするとき、線分 $BD$ の長さを求めよ。","methods":["m-coslaw","m-bisector-ratio"]},
+    {"id":"x-trig-38","text":"三角形 $ABC$ で $AB=8$、$AC=5$、$\\angle A=60^\\circ$ とする。$\\angle A$ の二等分線と辺 $BC$ の交点を $D$ とするとき、線分 $CD$ の長さを求めよ。","methods":["m-coslaw","m-bisector-ratio"]},
+    {"id":"x-geo-55","text":"三角形 $ABC$ で $BC=6$、$\\angle BAC=60^\\circ$ とする。$\\angle A$ の二等分線と三角形 $ABC$ の外接円との交点のうち、$A$ でない方を $E$ とするとき、線分 $BE$ の長さを求めよ。","methods":["m-inscribed-angle","m-sinlaw"]},
+    {"id":"x-prob-99","text":"袋の中に、1から4までの番号の付いた玉が1個ずつ入っている。玉を1個取り出して番号を記録し、もとに戻してから2回目を取り出す。1回目と2回目の番号の和が $5$ になる確率を求めよ。","methods":["m-list","m-prob-ratio"]},
+    {"id":"x-prob-100","text":"1から5までの番号の付いた5枚のカードから、1枚ずつ2回、もとに戻さずに引く。2回目に引いたカードの番号が1回目より大きい確率を求めよ。","methods":["m-list","m-prob-ratio","m-norepl"]},
+    {"id":"x-prob-101","text":"赤玉3個と白玉2個が入った袋から、玉を1個ずつ2回、もとに戻さずに取り出す。1回目と2回目に同じ色の玉が出る確率を求めよ。","methods":["m-equal","m-prob-ratio","m-sum"]},
+    {"id":"x-prob-102","text":"1枚の硬貨を5回投げるとき、5回目に3度目の表が出る確率を求めよ。","methods":["m-last","m-repeat"]}
   ]
 }

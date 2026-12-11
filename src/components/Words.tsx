@@ -12,12 +12,10 @@ interface Props {
   idPrefix: string;
   /** 考えの説明の中のことばなら、その考え */
   thoughtId?: string;
-  /** 問題文の着眼点の中のことばなら、その着眼点 */
-  fragmentId?: string;
 }
 
-/** 文を表示する。drag のときは、ことば（と数式）を1つずつ解答ボードへ運べる。 */
-export const Words = memo(function Words({ text, drag, idPrefix, thoughtId, fragmentId }: Props) {
+/** 文を表示する（考えの説明に使う）。drag のときは、ことば（と数式）を1つずつ解答ボードへ運べる。 */
+export const Words = memo(function Words({ text, drag, idPrefix, thoughtId }: Props) {
   const tokens = useMemo(() => (drag ? tokenize(text) : []), [text, drag]);
   if (!drag) return <Rich text={text} />;
   return (
@@ -33,7 +31,6 @@ export const Words = memo(function Words({ text, drag, idPrefix, thoughtId, frag
               kind: "text",
               text: t.text,
               ...(thoughtId ? { thoughtId } : {}),
-              ...(fragmentId ? { fragmentId } : {}),
             }}
           >
             <Rich text={t.text} />

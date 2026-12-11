@@ -5,6 +5,11 @@ export type RichText = string;
 export interface TextSegment {
   text: RichText;
   fragmentId?: string;
+  /**
+   * 辞書のことばとして、アプリが自動で押せるようにした所（`spotProblem` が付ける。データには書かない）。
+   * 同じことばが何か所にあっても、着眼点は1つにまとめる。
+   */
+  auto?: boolean;
 }
 
 /** 考えに付けるグラフ。y = expr を描き、文字（param）があればスライダーで動かせる。 */
@@ -41,6 +46,11 @@ export interface Association {
   rejectedBy?: Rejection[];
   /** 起こりやすさ（辞書から付く）。起こりにくいものほど、シャボン玉が小さい */
   likely?: Likely;
+  /**
+   * 同じ連想が思い浮かぶ、ほかの着眼点（辞書から付く。データには書かない）。
+   * もとの着眼点とこれらのどれかを見つけると出て、先に見つけた着眼点のまわりに浮かぶ。
+   */
+  also?: string[];
 }
 
 /** 連想を消す着眼点と、その理由。 */

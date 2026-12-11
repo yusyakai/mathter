@@ -1,4 +1,15 @@
-import { entryTitle, expandProblem, fragmentText, likelySize, planProblem, type BubbleSize, type EntryOutcome } from "./lexicon";
+import {
+  entryTitle,
+  expandProblem,
+  fragmentText,
+  likelySize,
+  isWordSpot,
+  planProblem,
+  spotProblem,
+  type BubbleSize,
+  type EntryOutcome,
+} from "./lexicon";
+import { isLexId, lexFragmentOf } from "./thoughts";
 import type { LexExample, LexiconData, Problem } from "./types";
 
 /*
@@ -41,31 +52,38 @@ export function exampleName(x: LexExample): string {
 
 /** 辞書を変えると、シャボン玉の出方（出る連想・大きさ・はじける着眼点）が変わる問題。 */
 export function affectedProblems(problems: Problem[], before: LexiconData, after: LexiconData): Problem[] {
-  const look = (p: Problem, lex: LexiconData) =>
-    JSON.stringify(
-      expandProblem(p, lex).associations.map((a) => [
+  const look = (p: Problem, lex: LexiconData) => {
+    const e = expandProblem(p, lex);
+    const all = e.fragments.map((f) => f.id);
+    return JSON.stringify([
+      e.segments.map((s) => s.fragmentId ?? ""),
+      e.associations.map((a) => [
         a.id,
         a.title,
         a.detail,
         a.patternId,
+        a.also,
         a.rejectedBy?.map((r) => r.fragmentId),
-        a.likely ? [likelySize(a.likely, []), likelySize(a.likely, p.fragments.map((f) => f.id))] : undefined,
+        a.likely ? [likelySize(a.likely, []), likelySize(a.likely, all)] : undefined,
       ]),
-    );
-  return problems.filter((p) => p.fragments.some((f) => f.term) && look(p, before) !== look(p, after));
+    ]);
+  };
+  return problems.filter((p) => look(p, before) !== look(p, after));
 }
 
 /** あることばの連想が、各問題でどう出るか（ことばにひも付いた着眼点ごと）。 */
 export interface TermUse {
+  /** 問題（辞書のことばを押せるようにしたもの） */
   problem: Problem;
   fragmentId: string;
   results: { entryId: string; title: string; outcome: EntryOutcome; before?: EntryOutcome }[];
 }
 
 export function termUses(problems: Problem[], termId: string, lex: LexiconData, before?: LexiconData): TermUse[] {
-  return problems.flatMap((problem) => {
+  return problems.flatMap((raw) => {
+    const problem = spotProblem(raw, lex);
     const plan = planProblem(problem, lex);
-    const old = before ? planProblem(problem, before) : [];
+    const old = before ? planProblem(raw, before) : [];
     return plan
       .filter((f) => f.term.id === termId)
       .map((f) => {
@@ -87,8 +105,11 @@ export function termUses(problems: Problem[], termId: string, lex: LexiconData, 
 const SIZE: Record<BubbleSize, string> = { small: "小さく", medium: "ふつうの大きさで", large: "大きく" };
 const SIZE_TO: Record<BubbleSize, string> = { small: "小さく", medium: "ふつうの大きさに", large: "大きく" };
 
-/** 出方を、先生が読める文にする（はじめの大きさ、着眼点をすべて見つけたときの大きさ、はじける着眼点）。 */
-export function outcomeText(outcome: EntryOutcome, problem: Problem): string {
+/**
+ * 出方を、先生が読める文にする（はじめの大きさ、着眼点をすべて見つけたときの大きさ、はじける着眼点）。
+ * fragmentId は、その連想を出すことばの着眼点。
+ */
+export function outcomeText(outcome: EntryOutcome, problem: Problem, fragmentId?: string): string {
   switch (outcome.kind) {
     case "shown": {
       const first = likelySize(outcome.likely, []);
@@ -98,8 +119,15 @@ export function outcomeText(outcome: EntryOutcome, problem: Problem): string {
         ? size
         : `${size}。「${outcome.rejectedBy.map((r) => fragmentText(problem, r.fragmentId)).join("」「")}」を見つけるとはじける`;
     }
-    case "same":
-      return "出ない（問題に同じ連想が書いてある）";
+    case "same": {
+      // 辞書の連想どうしと、作る人が書いていない所（自動で押せるようにしたことば）では、同じ連想をまとめて出す
+      const shared = isLexId(outcome.as) || (fragmentId !== undefined && isWordSpot(fragmentId));
+      if (!shared) return "出ない（問題に同じ連想が書いてある）";
+      const at = isLexId(outcome.as)
+        ? lexFragmentOf(outcome.as)
+        : problem.associations.find((a) => a.id === outcome.as)?.fragmentId ?? "";
+      return `「${fragmentText(problem, at)}」の連想と同じなので、まとめて出す（どちらを押しても出る）`;
+    }
   }
 }
 

@@ -31,7 +31,9 @@ import {
   cardContaining,
   findCombination,
   rejectionOf,
+  shownAt,
   sourcesOf,
+  triggersOf,
   visibleCards,
 } from "../thoughts";
 import type { Problem } from "../types";
@@ -83,6 +85,8 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const { board, found, rows } = saved;
   const [checked, setChecked] = useState(false);
   const [fragment, setFragment] = useState<string | null>(null);
+  /** 着眼点ごとに、はじめて押した所（同じことばが何か所にもあるとき、シャボン玉をそこに浮かべる） */
+  const [where, setWhere] = useState<Record<string, number>>({});
   /** 説明を開いているカード。問題の下の連想と思考ボードのカードは、別々に開け閉めする */
   const [opened, setOpened] = useState<string[]>([]);
   const [stepId, setStepId] = useState<string | null>(null);
@@ -112,7 +116,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const toggleOpen = (id: string) =>
     setOpened((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
 
-  const selectFragment = (id: string) => {
+  const selectFragment = (id: string, segment: number) => {
     setProblemMessage(null);
     setStepId(null);
     if (!found.includes(id)) {
@@ -120,13 +124,14 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
       const next = [...found, id];
       const popped = problem.associations.flatMap((a) => {
         const rejection = rejectionOf(a, next);
-        const wasFloating = found.includes(a.fragmentId) && !rejectionOf(a, found);
-        const appearsNow = a.fragmentId === id;
+        const wasFloating = shownAt(a, found) !== undefined && !rejectionOf(a, found);
+        const appearsNow = shownAt(a, found) === undefined && triggersOf(a).includes(id);
         return rejection && !board.includes(a.id) && (wasFloating || appearsNow)
           ? [{ association: a, rejection }]
           : [];
       });
       setSaved((s) => ({ ...s, found: next }));
+      setWhere((w) => ({ ...w, [id]: segment }));
       setFragment(id);
       if (popped.length > 0) {
         setPopping(popped);
@@ -226,12 +231,12 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const step = showSolution ? problem.solution.find((s) => s.id === stepId) : undefined;
   // 見つけた着眼点からの連想のうち、消えておらず、思考ボードにもないものが、シャボン玉で浮かぶ
   const bubbles = problem.associations.filter(
-    (a) => found.includes(a.fragmentId) && !rejectionOf(a, found) && !board.includes(a.id),
+    (a) => shownAt(a, found) !== undefined && !rejectionOf(a, found) && !board.includes(a.id),
   );
   const poppingIds = new Set(popping.map((p) => p.association.id));
   // はじけ終わった連想は、もとの場所にうすい跡を残す（タップすると理由が出る）
   const ghosts: Popped[] = problem.associations.flatMap((a) => {
-    const rejection = found.includes(a.fragmentId) ? rejectionOf(a, found) : undefined;
+    const rejection = shownAt(a, found) !== undefined ? rejectionOf(a, found) : undefined;
     return rejection && !poppingIds.has(a.id) && !board.includes(a.id) ? [{ association: a, rejection }] : [];
   });
 
@@ -273,11 +278,11 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
       const t = thoughts.get(dragging.thoughtId);
       if (!t) return null;
       // 解答ボードの上では、置かれる形（ことば）で見せる
-      if (overAnswer) return <Chip text={t.title} hue={thoughtHueClass(problem, t.id)} />;
+      if (overAnswer) return <Chip text={t.title} hue={thoughtHueClass(problem, t.id, found)} />;
       // まだ思考ボードにない連想はシャボン玉、思考ボードの考えは雲の形で運ぶ
       if (!board.includes(t.id)) {
         return (
-          <span className={`bubble is-overlay ${thoughtHueClass(problem, t.id)}`}>
+          <span className={`bubble is-overlay ${thoughtHueClass(problem, t.id, found)}`}>
             <span className="bubble-text">
               <Rich text={t.title} />
             </span>
@@ -285,7 +290,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
         );
       }
       return (
-        <div className={`card thought cloud is-overlay ${thoughtHueClass(problem, t.id)}`}>
+        <div className={`card thought cloud is-overlay ${thoughtHueClass(problem, t.id, found)}`}>
           <span className="card-head">
             <span className="card-title">
               <Rich text={t.title} />
@@ -296,7 +301,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
     }
     const source: { text: string; thoughtId?: string; fragmentId?: string } =
       dragging.kind === "text" ? dragging : (findSnippet(rows, dragging.snippetId) ?? { text: "" });
-    return source.text ? <Chip text={source.text} hue={snippetHueClass(problem, source)} /> : null;
+    return source.text ? <Chip text={source.text} hue={snippetHueClass(problem, source, found)} /> : null;
   };
 
   return (
@@ -340,6 +345,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
           <BubbleStage
             problem={problem}
             found={found}
+            where={where}
             bubbles={bubbles}
             popping={popping}
             ghosts={ghosts}
@@ -406,7 +412,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
                   <Card
                     thought={t}
                     where="board"
-                    hue={thoughtHueClass(problem, id)}
+                    hue={thoughtHueClass(problem, id, found)}
                     rejected={t.kind === "association" ? rejectionOf(t, found)?.reason : undefined}
                     known={isKnown(id)}
                     onToggleKnown={toggleKnownOf(id)}
@@ -439,10 +445,11 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             </span>
           </h2>
           <p className="guide">
-            問題文のことばや、思考ボードの雲を運んで、解答で使う順に上から並べます。
+            問題文で見つけた（色の付いた）ことばや、思考ボードの雲を運んで、解答で使う順に上から並べます。
           </p>
           <AnswerBoard
             problem={problem}
+            found={found}
             rows={rows}
             highlighted={stepSnippets}
             active={dragging !== null}

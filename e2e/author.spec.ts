@@ -65,7 +65,9 @@ test("問題を最初から作って、学習画面で試せる", async ({ page 
   await author(page);
   await page.locator(".editor-bar a.primary").click();
   await expect(page.locator(".crumb")).toContainText("1次不等式の整数解");
-  await expect(page.locator(".problem-text .fragment")).toHaveCount(2);
+  // 作った着眼点2つと、辞書のことば（不等式）が押せる
+  await expect(page.locator(".problem-text .fragment")).toHaveCount(3);
+  await expect(fragment(page, "w:t-ineq")).toHaveText("不等式");
   await fragment(page, "f1").click();
   await expect(candidate(page, "a1")).toContainText("について解く");
   await page.goto("/#/");
@@ -81,8 +83,11 @@ test("着眼点は数式全体に広がり、重なると作れず、問題文�
   await pick(page, "自然数");
   await expect(step(page, 2).locator(".message")).toContainText("重なっています");
   await step(page, 2).locator("textarea").fill(`次の${TEXT}`);
-  await expect(page.locator(".editor-preview .fragment")).toHaveCount(2);
-  await expect(page.locator(".editor-preview .fragment").nth(1)).toContainText("自然数");
+  const written = page.locator('.editor-preview .fragment:not([data-fragment^="w:"])');
+  await expect(written).toHaveCount(2);
+  await expect(written.nth(1)).toContainText("自然数");
+  // 辞書のことばは、着眼点にしなくても押せる形で見える
+  await expect(page.locator('.editor-preview [data-fragment="w:t-ineq"]')).toContainText("不等式");
   // 並べかえると、見る順番が変わる
   await step(page, 3).locator(".block").nth(1).getByLabel("上へ").click();
   await expect(step(page, 3).locator(".block-title").first()).toContainText("自然数");

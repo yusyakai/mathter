@@ -19,7 +19,7 @@ import {
   saveCustomPattern,
   useCustomPatterns,
 } from "../library";
-import { expandProblem, isLexId, likelySize, type BubbleSize } from "../lexicon";
+import { expandProblem, fragmentText, isLexId, likelySize, type BubbleSize } from "../lexicon";
 import { useDevState } from "../lexiconStore";
 import { MAX_ASSOCIATIONS, sourcesOf } from "../thoughts";
 import type { Problem } from "../types";
@@ -181,10 +181,12 @@ export function Editor({ problem }: { problem: Problem }) {
         )}
         {draft.marks.length > 0 && (
           <>
-            <div className="field-label">生徒に見える形（色と丸数字は「見る順番を表示」を押したとき）</div>
+            <div className="field-label">
+              生徒に見える形（色と丸数字は「見る順番を表示」を押したとき。辞書のことばは、着眼点にしなくても押せます）
+            </div>
             <div className="editor-preview">
               <ProblemText
-                problem={built}
+                problem={expanded}
                 found={[]}
                 showOrder
                 active={null}
@@ -265,7 +267,7 @@ export function Editor({ problem }: { problem: Problem }) {
                         .filter((a) => a.fragmentId === m.id && isLexId(a.id))
                         .map((a) => {
                           const first = likelySize(a.likely, []);
-                          const last = likelySize(a.likely, built.fragments.map((f) => f.id));
+                          const last = likelySize(a.likely, expanded.fragments.map((f) => f.id));
                           return (
                             <li key={a.id}>
                               <span className={`lex-chip is-${first}`}>
@@ -277,7 +279,7 @@ export function Editor({ problem }: { problem: Problem }) {
                               </span>
                               {a.rejectedBy?.map((r) => (
                                 <span key={r.fragmentId} className="lex-far">
-                                  「<Rich text={markText(r.fragmentId)} />」を見つけるとはじける：<Rich text={r.reason} />
+                                  「<Rich text={fragmentText(expanded, r.fragmentId)} />」を見つけるとはじける：<Rich text={r.reason} />
                                 </span>
                               ))}
                             </li>

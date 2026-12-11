@@ -12,16 +12,20 @@ import {
   entryTitle,
   expandProblem,
   findTerms,
+  fragmentText,
+  isWordSpot,
   lexId,
   likelySize,
   maxSize,
   planProblem,
   PRIOR,
+  spotProblem,
   suggestTerm,
   termProfile,
   validateLexicon,
+  wordSpans,
 } from "./lexicon";
-import { rejectionOf, validateProblem } from "./thoughts";
+import { rejectionOf, shownAt, triggersOf, validateProblem } from "./thoughts";
 import type { Association, LexiconData, Problem } from "./types";
 
 const byId = (id: string) => problems.find((p) => p.id === id)!;
@@ -211,9 +215,11 @@ describe("辞書から、問題の連想を足す", () => {
     expect(validateProblem(expandProblem(p, lex))).toEqual([]);
   });
 
-  it.each(problems)("$id のどの着眼点も、押すと連想が1つ以上出る（ほかの着眼点ではじけるものも含めて）", (p) => {
+  it.each(problems)("$id のどの着眼点も（自動で押せるようにした辞書のことばも）、押すと連想が1つ以上出る", (p) => {
     const out = expandProblem(p, lex);
-    for (const f of p.fragments) expect(out.associations.some((a) => a.fragmentId === f.id), f.id).toBe(true);
+    for (const f of out.fragments) {
+      expect(out.associations.some((a) => triggersOf(a).includes(f.id)), fragmentText(out, f.id)).toBe(true);
+    }
   });
 
   it("「2次関数」ということば自体から、微分や相加平均・相乗平均がはじける（式ではなく、ことばにひも付ける）", () => {
@@ -276,6 +282,67 @@ describe("辞書から、問題の連想を足す", () => {
       expect(p.associations.length, t.id).toBeGreaterThan(0);
       expect(validateProblem(p), t.id).toEqual([]);
     }
+  });
+});
+
+describe("問題文の辞書のことばは、着眼点にしなくても押せる", () => {
+  const spans = (text: string) => wordSpans(text, lex).map((s) => [text.slice(s.start, s.end), s.term]);
+
+  it("ことばを熟語の切れ目まで広げて取り出す", () => {
+    expect(spans("1 から 12 までの整数全体を全体集合 $U$ とし")).toEqual([
+      ["整数全体", "t-integer"],
+      ["全体集合", "t-set"],
+    ]);
+    expect(spans("入る選び方は")).toEqual([["選び方", "t-choose"]]);
+    expect(spans("5個のデータ")).toEqual([["5個のデータ", "t-count"]]);
+    expect(spans("2回目も赤玉である")).toEqual([
+      ["2回目", "t-nth"],
+      ["赤玉", "t-ball"],
+    ]);
+  });
+
+  it("数式は分けない（中身をまるごと含むときは数式ごと、一部だけのときは取らない）", () => {
+    expect(spans("定数 $a$ の値の範囲")).toEqual([["定数 $a$", "t-param"]]);
+    expect(spans("$x$ 軸と接する")).toEqual([
+      ["$x$ 軸", "t-xaxis"],
+      ["接する", "t-touch"],
+    ]);
+    expect(spans("$\\sqrt{5}$")).toEqual([]);
+  });
+
+  it.each(problems)("$id の問題文の辞書のことばは、すべて押せる（文字はそのまま）", (p) => {
+    const out = spotProblem(p, lex);
+    expect(out.segments.map((s) => s.text).join("")).toBe(p.segments.map((s) => s.text).join(""));
+    for (const seg of out.segments) if (!seg.fragmentId) expect(spans(seg.text), seg.text).toEqual([]);
+    // 何度かけても同じ
+    expect(spotProblem(out, lex)).toEqual(out);
+  });
+
+  it("同じことばは、何か所にあっても1つの着眼点にまとめる。作る人が書いた着眼点があれば、それにまとめる", () => {
+    const p = spotProblem(byId("logic-set-count"), lex);
+    const set = p.segments.filter((s) => s.fragmentId === "w:t-set").map((s) => s.text);
+    expect(set).toEqual(["全体集合", "集合", "集合"]);
+    expect(isWordSpot("w:t-set")).toBe(true);
+    // 「U の要素のうち」の「要素」は、作る人が書いた「要素の個数」（f4）と同じ着眼点
+    expect(p.segments.find((s) => s.text === "要素")?.fragmentId).toBe("f4");
+    expect(fragmentText(p, "f4")).toBe("要素の個数");
+    // 見る順番は、作る人が書いた着眼点のあと
+    expect(p.fragments.filter((f) => isWordSpot(f.id)).map((f) => f.priority)).toEqual([5, 6]);
+  });
+
+  it("辞書の連想が同じときは、どちらのことばを押しても出る（先に押した方に浮かぶ）", () => {
+    const p = expandProblem(byId("logic-set-count"), lex);
+    const venn = p.associations.find((a) => a.title === "ベン図をかく")!;
+    expect(triggersOf(venn)).toEqual(expect.arrayContaining(["f3", "w:t-set"]));
+    expect(shownAt(venn, ["w:t-set"])).toBe("w:t-set");
+    expect(shownAt(venn, ["f3", "w:t-set"])).toBe("f3");
+    expect(shownAt(venn, ["f1"])).toBeUndefined();
+  });
+
+  it("問題に手で書いた連想は、作る人が書いた着眼点どうしではまとめない", () => {
+    const p = expandProblem(byId("quadratic-min"), lex);
+    const square = p.associations.find((a) => a.title === "平方完成")!;
+    expect(triggersOf(square)).toEqual([square.fragmentId]);
   });
 });
 

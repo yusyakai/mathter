@@ -16,6 +16,8 @@ const rowMessages: Record<RowResult, string> = {
 
 interface Props {
   problem: Problem;
+  /** 見つけた着眼点（ことばの色を、連想が浮かんだ着眼点の色にする） */
+  found: string[];
   rows: Rows;
   /** 光らせることば（模範解答の行に対応するもの） */
   highlighted: string[];
@@ -35,6 +37,7 @@ interface Props {
  */
 export function AnswerBoard({
   problem,
+  found,
   rows,
   highlighted,
   active,
@@ -60,6 +63,7 @@ export function AnswerBoard({
             <Row
               key={i}
               problem={problem}
+              found={found}
               index={i}
               row={row}
               count={rows.length}
@@ -72,7 +76,7 @@ export function AnswerBoard({
         </ol>
         <p className="answer-new">
           {rows.length === 0
-            ? "問題文のことばや、思考ボードのカードを、ここへ運びます。"
+            ? "問題文で見つけたことばや、思考ボードのカードを、ここへ運びます。"
             : "ここに置くと新しい段に、段の上に置くとその段に入ります。"}
         </p>
       </div>
@@ -104,6 +108,7 @@ export function AnswerBoard({
 
 interface RowProps {
   problem: Problem;
+  found: string[];
   index: number;
   row: Snippet[];
   count: number;
@@ -113,7 +118,7 @@ interface RowProps {
   onMoveRow: (index: number, by: number) => void;
 }
 
-function Row({ problem, index, row, count, result, highlighted, onRemove, onMoveRow }: RowProps) {
+function Row({ problem, found, index, row, count, result, highlighted, onRemove, onMoveRow }: RowProps) {
   const zone: DropZone = { zone: "row", index };
   const { setNodeRef, isOver } = useDroppable({ id: `drop:row:${index}`, data: zone });
   return (
@@ -134,7 +139,7 @@ function Row({ problem, index, row, count, result, highlighted, onRemove, onMove
             <Chip
               key={s.id}
               snippet={s}
-              hue={snippetHueClass(problem, s)}
+              hue={snippetHueClass(problem, s, found)}
               highlighted={highlighted.includes(s.id)}
               onRemove={() => onRemove(s.id)}
             />

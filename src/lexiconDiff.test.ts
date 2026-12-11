@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { builtinLexicon } from "./data/lexicon";
 import file from "./data/lexicon.json?raw";
 import { problems } from "./data/problems";
-import { planProblem, validateLexicon, type EntryOutcome } from "./lexicon";
+import { planProblem, spotProblem, validateLexicon, type EntryOutcome } from "./lexicon";
 import { affectedProblems, exampleName, lexiconChanges, outcomeText, termUses } from "./lexiconDiff";
 import { formatLexicon, parseLexicon } from "./lexiconStore";
 import type { LexiconData } from "./types";
@@ -53,9 +53,18 @@ describe("問題での出方", () => {
     const maxmin = plan.find((f) => f.term.id === "t-maxmin")!;
     const outcome = (id: string) => maxmin.results.find((r) => r.entry.id === id)!.outcome;
     expect(rejectors(outcome("maxmin.derivative"))).toContain("f1");
-    expect(outcome("maxmin.complete-square")).toEqual({ kind: "same" });
+    // 問題に手で書いた「平方完成」（a1）と同じ
+    expect(outcome("maxmin.complete-square")).toEqual({ kind: "same", as: "a1" });
     expect(outcomeText(outcome("maxmin.derivative"), problem)).toMatch(/^小さく出る。.*「2次関数」.*を見つけるとはじける$/);
     expect(outcomeText(outcome("maxmin.complete-square"), problem)).toBe("出ない（問題に同じ連想が書いてある）");
+  });
+
+  it("辞書の連想どうしが同じときは、まとめて出すと書く", () => {
+    const problem = spotProblem(byId("logic-set-count"), builtinLexicon);
+    const set = planProblem(problem, builtinLexicon).find((f) => f.term.id === "t-set")!;
+    const venn = set.results.find((r) => r.title === "ベン図をかく")!;
+    expect(venn.outcome.kind).toBe("same");
+    expect(outcomeText(venn.outcome, problem, set.fragmentId)).toMatch(/^「.+」の連想と同じなので、まとめて出す/);
   });
 
   it("問題文の例を足すと、変わった問題と、前の出方が分かる", () => {

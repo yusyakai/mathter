@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bubbleSize, groupLines, placeBubbles, stageHeight, type Placed } from "./bubbleLayout";
+import { bubbleSize, fillLineHeight, groupLines, placeBubbles, stageHeight, type Placed } from "./bubbleLayout";
 
 const text = { x: 0, y: 100, w: 400, h: 60 };
 const anchor = { x: 180, y: 130, w: 40, h: 24 };
@@ -63,6 +63,13 @@ describe("問題文の行", () => {
       { x: 0, y: 8, w: 100, h: 26 },
       { x: 0, y: 110, w: 30, h: 20 },
     ]);
+  });
+
+  it("行の高さいっぱいに広げる（行間の広い問題文で、字のすぐ上や下に入りこまないように）", () => {
+    expect(fillLineHeight([{ x: 0, y: 40, w: 100, h: 30 }], 110)).toEqual([{ x: 0, y: 0, w: 100, h: 110 }]);
+    expect(fillLineHeight([{ x: 0, y: 40, w: 100, h: 120 }], 110)).toEqual([{ x: 0, y: 40, w: 100, h: 120 }]);
+    // 行の高さが分からないときは、そのまま
+    expect(fillLineHeight([{ x: 0, y: 40, w: 100, h: 30 }], NaN)).toEqual([{ x: 0, y: 40, w: 100, h: 30 }]);
   });
 
   it("行と行のすき間が広ければ、そこに置ける", () => {

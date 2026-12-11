@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import {
   board,
   boardCard,
@@ -8,7 +8,7 @@ import {
   drag,
   fragment,
   newRow,
-  problemWord,
+  plainText,
   rowEnd,
   rows,
   turnOnJudge,
@@ -35,7 +35,10 @@ test("問題一覧から問題を開ける", async ({ page }) => {
 test("最初は色が付かず、タップした所だけ色が付く。見る順番はボタンで出る", async ({ page }) => {
   await page.goto("/#/p/quadratic-min");
   await expect(page.locator(".fragment.is-found")).toHaveCount(0);
-  await problemWord(page, "における").click();
+  // 押せる所は、見つける前はほかの部分と見分けがつかない（指したときの形も同じ）
+  const cursor = (l: Locator) => l.evaluate((e) => getComputedStyle(e).cursor);
+  expect(await cursor(fragment(page, "f4"))).toBe(await cursor(plainText(page, "における")));
+  await plainText(page, "における").click();
   await expect(page.locator(".message").first()).toContainText("特に連想するものはありません");
   await fragment(page, "f4").click();
   await expect(page.locator(".fragment.is-found")).toHaveCount(1);
@@ -89,6 +92,25 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、起�
   await page.locator('[data-ghost="L:f4:maxmin.derivative"]').click();
   await page.locator(".ghost-reason").click();
   await expect(page.locator(".ghost-reason")).toHaveCount(0);
+});
+
+test("辞書のことばは、着眼点として書いていなくても押せる。同じ連想は、どのことばから出ても1つだけ浮かぶ", async ({
+  page,
+}) => {
+  await page.goto("/#/p/logic-set-count");
+  const venn = page.locator(".stage .bubble[data-thought]", { hasText: "ベン図をかく" });
+  const center = async () => {
+    const b = (await venn.boundingBox())!;
+    return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)];
+  };
+  await page.locator('.problem-text [data-fragment="w:t-set"]').first().click(); // 全体集合
+  await expect(page.locator('.problem-text [data-fragment="w:t-set"].is-found')).toHaveCount(3);
+  await expect(venn).toHaveCount(1);
+  const before = await center();
+  // 同じ連想が出る、ほかの着眼点を押しても、増えたり動いたりしない
+  await fragment(page, "f3").click();
+  await expect(venn).toHaveCount(1);
+  expect(await center()).toEqual(before);
 });
 
 test("シャボン玉は押したことばのまわりに浮かび、問題文には重ならない", async ({ page }) => {
@@ -173,13 +195,18 @@ test("連想を集めて、くっつけられる。合わない2枚はくっつ�
 test("問題文のことばや思考ボードのカードを、解答ボードへ自由に並べられる", async ({ page }) => {
   await page.goto("/#/p/quadratic-min");
 
-  // 問題文のことばは、着眼点を見つける前でも運べる。運んでも色は付かない
-  await drag(page, problemWord(page, "最小値"), newRow(page));
-  expect(await chipCounts(page)).toEqual([1]);
-  await expect(rows(page).first()).toContainText("最小値");
+  // 問題文は、見つける前は運べない（運べるかどうかで押せる所が分からないように）
+  await drag(page, fragment(page, "f4"), newRow(page));
+  expect(await chipCounts(page)).toEqual([]);
   await expect(page.locator(".fragment.is-found")).toHaveCount(0);
 
-  // 見つけた着眼点は、まるごと運べる。段の上に落とすと、その段に入る
+  // 見つけた着眼点は、まるごと運べる
+  await fragment(page, "f4").click();
+  await drag(page, fragment(page, "f4"), newRow(page));
+  expect(await chipCounts(page)).toEqual([1]);
+  await expect(rows(page).first()).toContainText("最小値");
+
+  // 段の上に落とすと、その段に入る
   await fragment(page, "f3").click();
   await drag(page, fragment(page, "f3"), rowEnd(page, 0));
   expect(await chipCounts(page)).toEqual([2]);
@@ -357,7 +384,7 @@ test("スマホでは、運んでいる間だけ画面の下に置き場所が�
   await touchDragTo(await center('.stage [data-thought="a6"]'), "思考ボードへ");
   await expect(board(page).locator(".thought")).toHaveCount(1);
 
-  await touchDragTo(await center(".problem-text .word", "における"), "解答ボードへ");
+  await touchDragTo(await center('.problem-text [data-fragment="f4"]'), "解答ボードへ");
   expect(await chipCounts(page)).toEqual([1]);
   await fragment(page, "f1").tap();
   await touchDragTo(await center('.stage [data-thought="a1"]'), "解答ボードへ");

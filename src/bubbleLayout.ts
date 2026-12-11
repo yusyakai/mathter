@@ -66,6 +66,15 @@ export function groupLines(rects: Rect[]): Rect[] {
 }
 
 /**
+ * 行の四角を、行の高さ（line-height）いっぱいに広げる。
+ * 文字の四角は字の高さしかないので、そのままでは行間の広い問題文で、シャボン玉が字のすぐ上や下に入りこむ。
+ */
+export function fillLineHeight(lines: Rect[], lineHeight: number): Rect[] {
+  if (!(lineHeight > 0)) return lines;
+  return lines.map((l) => (l.h >= lineHeight ? l : { ...l, y: l.y + l.h / 2 - lineHeight / 2, h: lineHeight }));
+}
+
+/**
  * まだ場所のないシャボン玉を、順番に置いていく。
  * - 問題文の行（lines）には重ねない（行のすき間には置ける）
  * - すでに置いたシャボン玉にも重ねない（fixed はそのまま）

@@ -33,9 +33,9 @@ export const candidate = (page: Page, thoughtId: string) =>
 export const fragment = (page: Page, fragmentId: string) =>
   page.locator(`.problem-text [data-fragment="${fragmentId}"]`);
 
-/** 問題文の中の、運べることば。 */
-export const problemWord = (page: Page, text: string) =>
-  page.locator(".problem-text .word", { hasText: text });
+/** 問題文の、押せる所（辞書のことばと着眼点）ではない部分。 */
+export const plainText = (page: Page, text: string) =>
+  page.locator(".problem-text > span:not(.fragment)", { hasText: text });
 
 /** 着眼点を見つけて（まだなら）、そこから浮かんだシャボン玉を思考ボードへ運ぶ。 */
 export async function collect(page: Page, fragmentId: string, thoughtId: string): Promise<void> {

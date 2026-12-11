@@ -1,7 +1,19 @@
 import { problems as builtinProblems } from "./data/problems";
 import { activeLexicon } from "./lexiconStore";
 import { isLexId, lexId } from "./thoughts";
-import type { Association, LexEntry, LexiconData, Likely, Method, Problem, Rejection, Term } from "./types";
+import type {
+  Association,
+  Fragment,
+  LexEntry,
+  LexiconData,
+  Likely,
+  Method,
+  Problem,
+  Rejection,
+  Term,
+  TextSegment,
+} from "./types";
+import { mathRanges } from "./words";
 
 /*
  * 連想辞書を使うロジック。どの関数も、最後の引数で辞書を選べる（省くと、いま使う辞書）。
@@ -54,10 +66,14 @@ export function fillWords(text: string, words: string): string {
   return text.split(WORDS).join(words);
 }
 
-/** 着眼点の問題文の文字。 */
+/**
+ * 着眼点の問題文の文字。作る人が書いた所を優先する
+ * （辞書のことばを自動で押せるようにした所は、同じことばが何か所にもあるので、はじめの1つ）。
+ */
 export function fragmentText(problem: Problem, fragmentId: string): string {
-  return problem.segments
-    .filter((s) => s.fragmentId === fragmentId)
+  const mine = problem.segments.filter((s) => s.fragmentId === fragmentId);
+  const written = mine.filter((s) => !s.auto);
+  return (written.length > 0 ? written : mine.slice(0, 1))
     .map((s) => s.text)
     .join("")
     .trim();
@@ -110,6 +126,138 @@ function hitsOf(text: string, lex: LexiconData): Hit[] {
   const taken: Hit[] = [];
   for (const h of hits) if (!taken.some((k) => k.start <= h.start && h.end <= k.end)) taken.push(h);
   return taken.sort((a, b) => a.start - b.start);
+}
+
+const LATEX_SPACE = /\\(?:qquad|quad|[,;:! ])/y;
+
+/**
+ * normText と同じ形にしながら、その1文字ずつが、もとの文のどこから来たかを覚えておく。
+ * from[i]〜to[i] が、形をそろえた文の i 文字目のもとの位置。形がそろわない文（めずらしい文字の組み合わせ）は undefined。
+ */
+function plainOf(text: string): { plain: string; from: number[]; to: number[] } | undefined {
+  let plain = "";
+  const from: number[] = [];
+  const to: number[] = [];
+  for (let i = 0; i < text.length; ) {
+    LATEX_SPACE.lastIndex = i;
+    const space = LATEX_SPACE.exec(text);
+    if (space) {
+      i += space[0].length;
+      continue;
+    }
+    const ch = String.fromCodePoint(text.codePointAt(i)!);
+    const n = ch.normalize("NFKC").replace(/[\s$]/g, "");
+    for (let k = 0; k < n.length; k++) {
+      from.push(i);
+      to.push(i + ch.length);
+    }
+    plain += n;
+    i += ch.length;
+  }
+  return plain === normText(text) ? { plain, from, to } : undefined;
+}
+
+/** 熟語の一部になる文字（漢字・カタカナ・英数字）。ことばを、熟語の切れ目まで広げるのに使う。 */
+const COMPOUND_CHAR = /[\p{Script=Han}々〆ヶ\p{Script=Katakana}ー0-9A-Za-z０-９Ａ-Ｚａ-ｚ]/u;
+
+/** 自動で押せるようにした、辞書のことばの着眼点の id（ことばごとに1つ）。 */
+export const wordSpotId = (termId: string) => `w:${termId}`;
+/** 作る人が書いていない、自動で押せるようにした着眼点か。 */
+export const isWordSpot = (fragmentId: string) => fragmentId.startsWith("w:");
+
+/** 問題文の一部分にある辞書のことばの、もとの文での位置。 */
+export interface WordSpan {
+  term: string;
+  start: number;
+  end: number;
+}
+
+/**
+ * 文の中の辞書のことばを、押せるまとまりとして取り出す（もとの文での位置）。
+ * - 長い書き方を先に取り、重なる短い書き方は使わない
+ * - 数式（$...$）は分けない。数式の中身をまるごと含むときは数式ごと取り、一部だけのときは使わない
+ * - 熟語の切れ目まで広げる（「選び」→「選び方」、「回目」→「2回目」、「個のデータ」→「5個のデータ」、「の比」→「辺の比」）
+ */
+export function wordSpans(text: string, lex: LexiconData = activeLexicon()): WordSpan[] {
+  const p = plainOf(text);
+  if (!p) return [];
+  // 数式ごとに、その中身が形をそろえた文のどこからどこまでか
+  const maths = mathRanges(text).flatMap(([ms, me]) => {
+    const inside = p.from.flatMap((o, i) => (o > ms && o < me - 1 ? [i] : []));
+    return inside.length > 0 ? [{ ms, me, first: inside[0], last: inside[inside.length - 1] }] : [];
+  });
+  const hits: WordSpan[] = [];
+  for (const t of lex.terms) {
+    for (const alias of t.aliases) {
+      const a = normText(alias);
+      if (a === "") continue;
+      for (let i = p.plain.indexOf(a); i >= 0; i = p.plain.indexOf(a, i + 1)) {
+        const j = i + a.length - 1;
+        let start = p.from[i];
+        let end = p.to[j];
+        let ok = true;
+        for (const m of maths) {
+          if (j < m.first || m.last < i) continue;
+          if (i <= m.first && m.last <= j) {
+            start = Math.min(start, m.ms);
+            end = Math.max(end, m.me);
+          } else ok = false;
+        }
+        if (ok) hits.push({ term: t.id, start, end });
+      }
+    }
+  }
+  hits.sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start);
+  const taken: WordSpan[] = [];
+  for (const h of hits) if (!taken.some((k) => k.start < h.end && h.start < k.end)) taken.push(h);
+  taken.sort((a, b) => a.start - b.start);
+  return taken.map((h, n) => {
+    const left = n > 0 ? taken[n - 1].end : 0;
+    const right = n + 1 < taken.length ? taken[n + 1].start : text.length;
+    let { start, end } = h;
+    while (start > left && COMPOUND_CHAR.test(text[start - 1])) start--;
+    while (end < right && COMPOUND_CHAR.test(text[end])) end++;
+    return { term: h.term, start, end };
+  });
+}
+
+/**
+ * 問題文の中の辞書のことばを、押せる着眼点にする（作る人が書いた着眼点の外にあるもの）。
+ * - 同じことばは、何か所にあっても1つの着眼点にまとめる。作る人がそのことばの着眼点を書いていれば、それにまとめる
+ * - 見る順番は、作る人が書いた着眼点のあと（問題文に出てくる順）
+ * 何度かけても同じになる（自動で付けた所は着眼点の中なので、もう一度は見つからない）。
+ */
+export function spotProblem(problem: Problem, lex: LexiconData = activeLexicon()): Problem {
+  const byTerm = new Map<string, string>();
+  for (const f of [...problem.fragments].sort((a, b) => a.priority - b.priority)) {
+    if (f.term && !byTerm.has(f.term)) byTerm.set(f.term, f.id);
+  }
+  let priority = Math.max(0, ...problem.fragments.map((f) => f.priority));
+  const added: Fragment[] = [];
+  const segments: TextSegment[] = [];
+  let changed = false;
+  for (const seg of problem.segments) {
+    const spans = seg.fragmentId ? [] : wordSpans(seg.text, lex);
+    if (spans.length === 0) {
+      segments.push(seg);
+      continue;
+    }
+    changed = true;
+    let at = 0;
+    for (const s of spans) {
+      if (s.start > at) segments.push({ text: seg.text.slice(at, s.start) });
+      let id = byTerm.get(s.term);
+      if (!id) {
+        id = wordSpotId(s.term);
+        byTerm.set(s.term, id);
+        added.push({ id, priority: ++priority, term: s.term });
+      }
+      segments.push({ text: seg.text.slice(s.start, s.end), fragmentId: id, auto: true });
+      at = s.end;
+    }
+    if (at < seg.text.length) segments.push({ text: seg.text.slice(at) });
+  }
+  return changed ? { ...problem, segments, fragments: [...problem.fragments, ...added] } : problem;
 }
 
 /** 文の中にある辞書のことば（出てくる順）。 */
@@ -236,8 +384,11 @@ export function maxSize(likely: Likely | undefined): BubbleSize {
 export type EntryOutcome =
   /** シャボン玉で出る。likely で大きさが決まり、rejectedBy の着眼点を見つけるとはじける */
   | { kind: "shown"; likely: Likely; rejectedBy: Rejection[] }
-  /** 問題に手で書いた連想や、先に出した連想と同じ（同じ言い方・同じ型）なので出さない */
-  | { kind: "same" };
+  /**
+   * 問題に手で書いた連想や、先に出した連想と同じ（同じ言い方・同じ型）なので、別には出さない。
+   * as はその連想の id。辞書の連想どうしなら、このことばを押してもその連想が出る（先に押した方に浮かぶ）
+   */
+  | { kind: "same"; as: string };
 
 export interface EntryResult {
   entry: LexEntry;
@@ -305,10 +456,17 @@ function likelyOf(
  * - 問題に手で書いた連想や、先の着眼点で出した連想と同じもの（同じ言い方・同じ型）は出さない
  * 数えるときは、その問題自身の例は除く。
  */
-export function planProblem(problem: Problem, lex: LexiconData = activeLexicon()): FragmentPlan[] {
+export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): FragmentPlan[] {
+  const problem = spotProblem(raw, lex);
   const termed = termedFragments(problem, lex);
-  const titles = new Set(problem.associations.map((a) => core(a.title)));
-  const patterns = new Set(problem.associations.flatMap((a) => (a.patternId ? [a.patternId] : [])));
+  // 言い方の中心・型 → その連想の id（先に書いたもの・先に出したものを残す）
+  const titles = new Map<string, string>();
+  const patterns = new Map<string, string>();
+  const keep = (title: string, patternId: string | undefined, id: string) => {
+    if (!titles.has(core(title))) titles.set(core(title), id);
+    if (patternId && !patterns.has(patternId)) patterns.set(patternId, id);
+  };
+  for (const a of problem.associations) keep(a.title, a.patternId, a.id);
   return termed.map((f) => {
     const others = termed.filter((g) => g.term.id !== f.term.id);
     const own = entriesOf(f.term.id, lex).filter((e) => methodOf(e.method, lex));
@@ -316,11 +474,11 @@ export function planProblem(problem: Problem, lex: LexiconData = activeLexicon()
     const results: EntryResult[] = own.map((e) => {
       const m = methodOf(e.method, lex)!;
       const title = fillWords(entryTitle(e, lex), words);
-      if (titles.has(core(title)) || (m.patternId !== undefined && patterns.has(m.patternId))) {
-        return { entry: e, title, stat: chance(f.term.id, m.id, lex, problem.id), outcome: { kind: "same" } };
+      const same = titles.get(core(title)) ?? (m.patternId ? patterns.get(m.patternId) : undefined);
+      if (same) {
+        return { entry: e, title, stat: chance(f.term.id, m.id, lex, problem.id), outcome: { kind: "same", as: same } };
       }
-      titles.add(core(title));
-      if (m.patternId) patterns.add(m.patternId);
+      keep(title, m.patternId, lexId(f.id, e.id));
       const { stat, likely, low } = likelyOf(problem, f, m.id, others, lex);
       // ほかの着眼点をすべて見つけても起こりにくいときだけ、はじける。
       // 大きくする着眼点もある（「選ぶ」でも「委員長」があれば順列）ときは、はじけずに大きさだけ変える。
@@ -342,8 +500,12 @@ export function planProblem(problem: Problem, lex: LexiconData = activeLexicon()
   });
 }
 
-/** 辞書のことばにひも付いた着眼点に、辞書の連想を足す（出方は planProblem で決める）。 */
-export function expandProblem(problem: Problem, lex: LexiconData = activeLexicon()): Problem {
+/**
+ * 問題文の辞書のことばを押せるようにし（spotProblem）、辞書のことばにひも付いた着眼点に、辞書の連想を足す
+ * （出方は planProblem で決める）。
+ */
+export function expandProblem(raw: Problem, lex: LexiconData = activeLexicon()): Problem {
+  const problem = spotProblem(raw, lex);
   const plan = planProblem(problem, lex);
   if (plan.length === 0) return problem;
   const termed = termedFragments(problem, lex);
@@ -357,9 +519,18 @@ export function expandProblem(problem: Problem, lex: LexiconData = activeLexicon
     return { ...a, likely: likelyOf(problem, f, entry.method, others, lex).likely };
   });
   const extra: Association[] = [];
+  // 同じ連想が思い浮かぶ、ほかの着眼点（連想の id → 着眼点）
+  const also = new Map<string, string[]>();
   for (const f of plan) {
     for (const r of f.results) {
-      if (r.outcome.kind !== "shown") continue;
+      if (r.outcome.kind === "same") {
+        // 辞書の連想どうしは、どちらのことばを押しても出す。作る人が書いていない所（自動で押せるようにしたことば）では、
+        // 問題に書いた連想も出す（押しても何も出ない所を作らないため）
+        if (isLexId(r.outcome.as) || isWordSpot(f.fragmentId)) {
+          also.set(r.outcome.as, [...(also.get(r.outcome.as) ?? []), f.fragmentId]);
+        }
+        continue;
+      }
       const m = methodOf(r.entry.method, lex);
       extra.push({
         id: lexId(f.fragmentId, r.entry.id),
@@ -373,7 +544,13 @@ export function expandProblem(problem: Problem, lex: LexiconData = activeLexicon
       });
     }
   }
-  return { ...problem, associations: [...own, ...extra] };
+  const withAlso = (a: Association): Association => {
+    const more = [...new Set(also.get(a.id) ?? [])].filter(
+      (x) => x !== a.fragmentId && !a.rejectedBy?.some((r) => r.fragmentId === x),
+    );
+    return more.length > 0 ? { ...a, also: more } : a;
+  };
+  return { ...problem, associations: [...own, ...extra].map(withAlso) };
 }
 
 /** あることばについて、例から数えたこと（辞書のページで見せる）。 */

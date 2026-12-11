@@ -275,12 +275,14 @@ li.problem-item:hover { border-color: var(--line); }
 .nav { flex-wrap: wrap; }
 .study-time { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 
-/* 運べることば（問題文や、カードの説明の中） */
+/* 運べることば（カードの説明の中） */
 /* ことば1つを、途中で折り返さないまとまりにする（つかみやすく、数式の途中でも切れない） */
 .word { display: inline-block; cursor: grab; border-radius: 4px; touch-action: manipulation; -webkit-touch-callout: none; }
 .word.is-dragging { opacity: 0.35; }
 @media (hover: hover) { .word:hover { box-shadow: 0 2px 0 var(--muted); } }
 .problem-text.is-drag, .card-text { user-select: none; -webkit-user-select: none; }
+/* 学習画面の問題文は、どこを指しても同じ形にする（押せる所が、見つける前に分からないように） */
+.problem-text.is-drag { cursor: pointer; }
 
 /* 考えのカード。ふだんは単語や短い文だけの小さなカードで、タップすると説明が開く */
 .thoughts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }

@@ -76,12 +76,25 @@ export function rejectionOf(
   return association.rejectedBy?.find((r) => found.includes(r.fragmentId));
 }
 
+/** 連想を出す着眼点（もとの着眼点と、同じ連想が思い浮かぶほかの着眼点）。 */
+export function triggersOf(association: Association): string[] {
+  return [association.fragmentId, ...(association.also ?? [])];
+}
+
+/** 連想が浮かぶ着眼点（出す着眼点のうち、いちばん先に見つけたもの）。まだ見つけていなければ undefined。 */
+export function shownAt(association: Association, found: string[]): string | undefined {
+  const triggers = triggersOf(association);
+  return found.find((f) => triggers.includes(f));
+}
+
 /** 手で書く連想の数の上限（1つの着眼点あたり）。辞書から足す連想は数えない（すべて出す）。 */
 export const MAX_ASSOCIATIONS = 6;
 
 /** 辞書から足した連想の id（L:着眼点:連想）。 */
 export const lexId = (fragmentId: string, entryId: string) => `L:${fragmentId}:${entryId}`;
 export const isLexId = (id: string) => id.startsWith("L:");
+/** 辞書から足した連想の、着眼点の id（着眼点の id には「:」が入ることがあるので、最後の「:」の前まで）。 */
+export const lexFragmentOf = (id: string) => id.slice(2, id.lastIndexOf(":"));
 
 /** 問題データの参照切れなどを検査する。問題がなければ空配列。 */
 export function validateProblem(problem: Problem): string[] {
