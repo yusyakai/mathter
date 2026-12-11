@@ -509,8 +509,8 @@ li.problem-item:hover { border-color: var(--line); }
 @media (prefers-reduced-motion: reduce) {
   .stage-hint, .bubble.is-ghost { animation: none; }
   .bubble.is-ghost { opacity: 0.45; }
-  /* 大きさが変わるときも、動かさずに切りかえる */
-  .stage .bubble { transition: none; }
+  /* 大きさや舞台の高さが変わるときも、動かさずに切りかえる */
+  .stage, .stage .bubble { transition: none; }
 }
 /* 色の付いた着眼点の上では、ふちどりをしない（にじむため） */
 .stage-text .fragment.is-found { text-shadow: none; }
