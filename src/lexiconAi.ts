@@ -365,6 +365,13 @@ function badMath(text: string): string[] {
     });
 }
 
+/** $ で囲んでいない数式（\frac や x^2 など）。アプリでは記号のまま出てしまう。 */
+function bareMath(text: string): string[] {
+  const outside = text.split("$").filter((_, i) => i % 2 === 0);
+  const found = outside.flatMap((part) => [...part.matchAll(/\\[a-zA-Z]+(?:\{[^{}]*\})?|[_^]\{?[A-Za-z0-9]+\}?/g)].map((m) => m[0]));
+  return [...new Set(found)];
+}
+
 /** 文字の2つ組の重なり（0〜1）。似た題を見つけるのに使う。 */
 function similarity(a: string, b: string): number {
   const grams = (s: string) => {
@@ -517,6 +524,8 @@ export function checkAdditions(
     ] as const) {
       if (text === undefined) continue;
       for (const m of badMath(text)) err(kind, i, where, `${what}の数式「${m}」が表示できません。`);
+      const bare = bareMath(text);
+      if (bare.length > 0) err(kind, i, where, `${what}に、$ で囲んでいない数式（${bare.slice(0, 3).map((m) => `「${m}」`).join("")}）があります。`);
       // その問題の式・数を書いていないか
       for (const [s, e] of mathRanges(text)) {
         const m = normText(text.slice(s, e));
@@ -594,6 +603,8 @@ export function checkAdditions(
     used.set(x.source, (used.get(x.source) ?? 0) + 1);
     if (!x.text.trim()) err("example", i, where, "問題文がありません。");
     for (const m of badMath(x.text)) err("example", i, where, `数式「${m}」が表示できません。`);
+    const bare = bareMath(x.text);
+    if (bare.length > 0) err("example", i, where, `$ で囲んでいない数式（${bare.slice(0, 3).map((m) => `「${m}」`).join("")}）があります。`);
     if (x.methods.length === 0) err("example", i, where, "使った解き方がありません。");
     const d = docs[i];
     for (const m of x.methods) {

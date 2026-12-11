@@ -152,6 +152,16 @@ describe("資料から辞書を作る道具", () => {
     expect(part).toMatch(/\| AI \| [^|]*切り取る線分[^|]* \| [^|]*交点の差で長さ[◎○△]✓/);
   });
 
+  it("$ で囲んでいない数式は通らない（アプリで記号のまま出る）", () => {
+    const add = additions({
+      methods: [{ id: "new:root-diff", unit: "数学Ⅰ 2次関数", title: "順列（_n\\mathrm{P}_r）", detail: "2つの解の差を考える。" }],
+      examples: [example({ text: "2次関数 y=x^2+2x の \\frac{1}{2}\\le x\\le 1 での最小値を求めよ。" })],
+    });
+    const errors = whats(checkAdditions(add, current, parseSource(source)).errors);
+    expect(errors).toContain("題に、$ で囲んでいない数式（「_n」「\\mathrm{P}」「_r」）があります。");
+    expect(errors).toContain("$ で囲んでいない数式（「^2」「\\frac{1}」「\\le」）があります。");
+  });
+
   it("1文字の書き方は、ほかのことばの中で押せる所を知らせる", () => {
     const qs = parseSource("# u\n\n## 自作-01-問1\nさいころを2回投げ、1回目に出た目を $a$ とする。\n");
     const add = additions({ terms: [{ id: "new:face", label: "出た目", unit: "数学Ⅰ 2次関数", aliases: ["出た目", "目"] }] });
