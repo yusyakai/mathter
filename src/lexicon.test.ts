@@ -310,6 +310,13 @@ describe("問題文の辞書のことばは、着眼点にしなくても押せ�
     expect(spans("$\\sqrt{5}$")).toEqual([]);
   });
 
+  it("全角の「＼」（表の斜線のマスなど）があっても、ほかのことばは押せる", () => {
+    expect(spans("| ＼ | A | B |\n2回目も赤玉である")).toEqual([
+      ["2回目", "t-nth"],
+      ["赤玉", "t-ball"],
+    ]);
+  });
+
   it.each(problems)("$id の問題文の辞書のことばは、すべて押せる（文字はそのまま）", (p) => {
     const out = spotProblem(p, lex);
     expect(out.segments.map((s) => s.text).join("")).toBe(p.segments.map((s) => s.text).join(""));

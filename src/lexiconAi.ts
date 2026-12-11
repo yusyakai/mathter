@@ -87,19 +87,57 @@ const strs = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => ty
 const list = (x: unknown) => (Array.isArray(x) ? x.filter(isObj) : []);
 
 /**
+ * JSON の中で、バックスラッシュを1つしか書いていない LaTeX（\\dfrac など）を、2つに直す。
+ * JSON の書き方（\\n などの1文字のもの、\\uXXXX、\\\\、\\"）はそのまま。
+ */
+export function repairBackslashes(text: string): string {
+  return text.replace(/\\(\\|u[0-9a-fA-F]{4}|[a-zA-Z]+|[^])/g, (m, x: string) => {
+    if (x === "\\" || x === '"' || x === "/" || /^u[0-9a-fA-F]{4}$/.test(x) || /^[bfnrt]$/.test(x)) return m;
+    return "\\\\" + x;
+  });
+}
+
+/** 読んだ JSON の中の文字列すべて。 */
+function stringsOf(x: unknown): string[] {
+  if (typeof x === "string") return [x];
+  if (Array.isArray(x)) return x.flatMap(stringsOf);
+  if (isObj(x)) return Object.values(x).flatMap(stringsOf);
+  return [];
+}
+
+/**
  * AIが書いた足す分を読む。チャットのAIが付けがちな ```json の囲みは外す。
+ * LaTeX のバックスラッシュを1つしか書いていないとき（読めない、または \\frac が改ページ文字になる）は、直して読み、notes に書く。
  * 欄が少し欠けていても読めるだけ読み、読めないときは理由を返す。
  */
-export function parseAdditions(text: string): Additions | string {
+export function parseAdditions(text: string): { add: Additions; notes: string[] } | string {
   const body = text.replace(/^\s*```(?:json)?\s*\n/, "").replace(/\n\s*```\s*$/, "");
-  let raw: unknown;
-  try {
-    raw = JSON.parse(body);
-  } catch (e) {
-    return `JSON として読めません（${(e as Error).message}）。`;
+  const notes: string[] = [];
+  const tryParse = (t: string): unknown => {
+    try {
+      return JSON.parse(t);
+    } catch {
+      return undefined;
+    }
+  };
+  let raw = tryParse(body);
+  const broken = raw === undefined || stringsOf(raw).some((s) => /[\b\f\t\r]|\n[a-zA-Z]{2,}/.test(s));
+  if (broken) {
+    const fixed = tryParse(repairBackslashes(body));
+    if (fixed !== undefined) {
+      raw = fixed;
+      notes.push("数式のバックスラッシュが1つの所（\\dfrac など）を、2つに直して読みました（JSON の中では2つ重ねる決まり）。");
+    }
+  }
+  if (raw === undefined) {
+    try {
+      JSON.parse(body);
+    } catch (e) {
+      return `JSON として読めません（${(e as Error).message}）。`;
+    }
   }
   if (!isObj(raw)) return "JSON のいちばん外側が { } になっていません。";
-  return {
+  const add: Additions = {
     version: str(raw.version),
     unit: str(raw.unit),
     terms: list(raw.terms).map((t) => ({
@@ -132,6 +170,7 @@ export function parseAdditions(text: string): Additions | string {
     })),
     proposals: list(raw.proposals).map((p) => ({ about: str(p.about), text: str(p.text), why: str(p.why) })),
   };
+  return { add, notes };
 }
 
 // ---- 今の辞書の書き出し ----

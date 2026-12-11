@@ -45,8 +45,9 @@ function forbidden() {
 
 /** 足す分を1つ確かめ、予測テストもする。 */
 function checkOne(file, sourcePath, currentPath) {
-  const add = ai.parseAdditions(read(file));
-  if (typeof add === "string") fail(`${file}：${add}`);
+  const parsed = ai.parseAdditions(read(file));
+  if (typeof parsed === "string") fail(`${file}：${parsed}`);
+  const { add, notes } = parsed;
   const source = sourcePath ?? near(file, "source.md");
   const current = currentPath ?? near(file, "current.json");
   if (!source) fail(`${file} の近くに source.md がありません（--source で指定できます）。`);
@@ -54,6 +55,7 @@ function checkOne(file, sourcePath, currentPath) {
   const questions = ai.parseSource(read(source));
   const cur = JSON.parse(read(current));
   const check = ai.checkAdditions(add, cur, questions, { forbidden: forbidden(), problemTexts: ai.builtin.problemTexts() });
+  for (const what of notes) check.warnings.unshift({ kind: "all", index: -1, where: "全体", what });
   const lex = ai.withAdditions(ai.currentLexicon(cur), add);
   const score = ai.predict(lex, ai.casesOfAdditions(add));
   return { add, questions, check, lex, score };

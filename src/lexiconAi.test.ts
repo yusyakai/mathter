@@ -90,12 +90,19 @@ describe("資料から辞書を作る道具", () => {
   });
 
   it("足す分を読む（```json の囲みを外し、欠けた欄は空にする）", () => {
-    const add = parseAdditions('```json\n{"version":"v1","unit":"u","methods":[{"id":"new:a","unit":"u","title":"t","detail":"d","pattern":"p"}]}\n```');
-    expect(typeof add).toBe("object");
-    if (typeof add === "string") return;
-    expect(add.terms).toEqual([]);
-    expect(add.methods[0].patternId).toBe("p");
+    const r = parseAdditions('```json\n{"version":"v1","unit":"u","methods":[{"id":"new:a","unit":"u","title":"t","detail":"d","pattern":"p"}]}\n```');
+    if (typeof r === "string") throw new Error(r);
+    expect(r.add.terms).toEqual([]);
+    expect(r.add.methods[0].patternId).toBe("p");
+    expect(r.notes).toEqual([]);
     expect(typeof parseAdditions("{")).toBe("string");
+  });
+
+  it("LaTeX のバックスラッシュが1つでも、直して読む（\\frac が改ページ文字にならない）", () => {
+    const r = parseAdditions('{"examples":[{"source":"a","text":"$\\dfrac{1}{2}$ と $\\frac12$ と $\\\\times$","methods":[]}]}');
+    if (typeof r === "string") throw new Error(r);
+    expect(r.add.examples[0].text).toBe("$\\dfrac{1}{2}$ と $\\frac12$ と $\\times$");
+    expect(r.notes.length).toBe(1);
   });
 
   it("今の辞書を書き出す。単元を除くときは、その単元にかかわる連想も除く", () => {

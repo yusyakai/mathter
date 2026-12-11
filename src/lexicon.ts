@@ -90,9 +90,10 @@ export function entriesOf(termId: string, lex: LexiconData = activeLexicon()): L
 
 /** ことばを探しやすい形にする（全角・半角をそろえ、空白・$・数式のすき間を除く）。 */
 export function normText(text: string): string {
+  // LaTeX の空白（\, など）は、形をそろえる前に除く（全角の「＼」のあとの空白を LaTeX の空白とまちがえないため。plainOf と同じ順）
   return text
-    .normalize("NFKC")
     .replace(/\\(?:quad|qquad|[,;:! ])/g, "")
+    .normalize("NFKC")
     .replace(/[\s$]/g, "");
 }
 
