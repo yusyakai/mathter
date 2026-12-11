@@ -49,15 +49,15 @@ export const condition: Problem = {
     {
       "id": "a1",
       "fragmentId": "f1",
-      "title": "$x=\\pm2$",
-      "detail": "$x^2=4$ を解くと $x=2,\\ -2$。条件を満たす $x$ を全部出す。"
+      "title": "解を全部求める",
+      "detail": "条件が方程式なら、まず解いて、条件を満たす値を全部出す。2乗の式では、正と負の両方がないか気をつける。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "condition-set",
       "title": "集合で表す",
-      "detail": "条件を満たす $x$ の集合にすると比べやすい。$x^2=4$ は $\\{2,\\,-2\\}$、$x=2$ は $\\{2\\}$。"
+      "detail": "条件を満たすものの集合にすると比べやすい。$p$、$q$ を満たすものの集合を $P$、$Q$ とすると、$P\\subset Q$ なら「$p\\Rightarrow q$」は真。"
     },
     {
       "id": "a3",
@@ -76,12 +76,12 @@ export const condition: Problem = {
     {
       "id": "x1",
       "fragmentId": "f1",
-      "title": "$x=2$ と同じ",
-      "detail": "2乗して4になる数は2。",
+      "title": "正の解だけを考える",
+      "detail": "2乗してその数になるものとして、正の数だけを考える。",
       "rejectedBy": [
         {
           "fragmentId": "f2",
-          "reason": "$x=-2$ も $x^2=4$ を満たす。$x=2$ と同じではない。"
+          "reason": "負の数も2乗すると正になる。$x^2=a^2$ の解は $x=\\pm a$ の2つ。"
         }
       ]
     }

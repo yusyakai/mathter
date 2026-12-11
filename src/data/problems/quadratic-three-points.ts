@@ -27,7 +27,14 @@ export const threePoints: Problem = {
       "fragmentId": "f3"
     },
     {
-      "text": " 2次関数を求めよ。"
+      "text": " "
+    },
+    {
+      "text": "2次関数を求めよ",
+      "fragmentId": "f4"
+    },
+    {
+      "text": "。"
     }
   ],
   "fragments": [
@@ -44,6 +51,11 @@ export const threePoints: Problem = {
     {
       "id": "f2",
       "priority": 3
+    },
+    {
+      "id": "f4",
+      "priority": 4,
+      "term": "t-findfn"
     }
   ],
   "associations": [
@@ -66,7 +78,7 @@ export const threePoints: Problem = {
       "fragmentId": "f2",
       "patternId": "y-intercept",
       "title": "$c$ がすぐ分かる",
-      "detail": "$x=0$ の点 $(0,\\,1)$ を代入すると $c=1$。先に使うと、残りは $a,\\,b$ の連立方程式になる。"
+      "detail": "$y=ax^2+bx+c$ に $x=0$ を入れると $y=c$。$x=0$ の点を先に使うと、残りの連立方程式が楽になる。"
     },
     {
       "id": "x1",
@@ -124,7 +136,8 @@ export const threePoints: Problem = {
       "id": "s1",
       "text": "求める2次関数を $y=ax^2+bx+c$ とおく。",
       "fromFragments": [
-        "f1"
+        "f1",
+        "f4"
       ],
       "fromThoughts": [
         "a1"

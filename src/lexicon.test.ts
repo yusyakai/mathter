@@ -211,6 +211,31 @@ describe("辞書から、問題の連想を足す", () => {
     expect(validateProblem(expandProblem(p, lex))).toEqual([]);
   });
 
+  it.each(problems)("$id のどの着眼点も、押すと連想が1つ以上出る（ほかの着眼点ではじけるものも含めて）", (p) => {
+    const out = expandProblem(p, lex);
+    for (const f of p.fragments) expect(out.associations.some((a) => a.fragmentId === f.id), f.id).toBe(true);
+  });
+
+  it("「2次関数」ということば自体から、微分や相加平均・相乗平均がはじける（式ではなく、ことばにひも付ける）", () => {
+    for (const id of ["quadratic-min", "quadratic-range-minmax", "quadratic-axis-max", "quadratic-moving-domain"]) {
+      const p = expandProblem(byId(id), lex);
+      const word = p.fragments.find((f) => p.segments.some((s) => s.fragmentId === f.id && s.text === "2次関数"));
+      expect(word?.term, id).toBe("t-quadfn");
+      for (const title of ["微分（増減を調べる）", "相加平均・相乗平均"]) {
+        const a = p.associations.find((x) => x.title === title)!;
+        expect(rejectionOf(a, [word!.id]), `${id} ${title}`).toBeDefined();
+      }
+    }
+  });
+
+  it("言い方の［ことば］は、押した問題文のことばに置きかわる（数式の {} はそのまま）", () => {
+    const mean = expandProblem(byId("data-mean-variance"), lex);
+    const count = mean.fragments.find((f) => f.term === "t-count")!;
+    expect(mean.associations.filter((a) => a.fragmentId === count.id).map((a) => a.title)).toContain("個数＝5個");
+    const dice = expandProblem(byId("probability-at-least"), lex);
+    expect(dice.associations.map((a) => a.title)).toContain("反復試行 ${}_n\\mathrm{C}_r\\,p^r(1-p)^{n-r}$");
+  });
+
   it("辞書の連想は、すべて出す（手で書いた連想と同じものだけ出さない）", () => {
     const plan = planProblem(byId("quadratic-min"), lex);
     const f4 = plan.find((f) => f.fragmentId === "f4")!;

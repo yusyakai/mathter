@@ -1,4 +1,4 @@
-import { entryTitle, expandProblem, likelySize, planProblem, type BubbleSize, type EntryOutcome } from "./lexicon";
+import { entryTitle, expandProblem, fragmentText, likelySize, planProblem, type BubbleSize, type EntryOutcome } from "./lexicon";
 import type { LexExample, LexiconData, Problem } from "./types";
 
 /*
@@ -53,15 +53,6 @@ export function affectedProblems(problems: Problem[], before: LexiconData, after
       ]),
     );
   return problems.filter((p) => p.fragments.some((f) => f.term) && look(p, before) !== look(p, after));
-}
-
-/** 着眼点の問題文の文字。 */
-export function fragmentText(problem: Problem, fragmentId: string): string {
-  return problem.segments
-    .filter((s) => s.fragmentId === fragmentId)
-    .map((s) => s.text)
-    .join("")
-    .trim();
 }
 
 /** あることばの連想が、各問題でどう出るか（ことばにひも付いた着眼点ごと）。 */

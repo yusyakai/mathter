@@ -50,21 +50,21 @@ export const amgmMin: Problem = {
       "patternId": "amgm-positive",
       "fragmentId": "f1",
       "title": "相加平均・相乗平均",
-      "detail": "「正の数」という条件があると、相加平均・相乗平均の関係 $p+q\\ge 2\\sqrt{pq}$ が使える。わざわざ $x>0$ と書いてあるのには理由がある。"
+      "detail": "「正の数」という条件があると、相加平均・相乗平均の関係 $p+q\\ge 2\\sqrt{pq}$ が使える。わざわざ「正」と書いてあるのには理由がある。"
     },
     {
       "id": "b2",
       "patternId": "amgm-product",
       "fragmentId": "f2",
       "title": "積が定数",
-      "detail": "$x$ と $\\dfrac{4}{x}$ は、掛けると $x$ が消えて $4$ になる。「和の形で、積が定数」は相加平均・相乗平均の合図。"
+      "detail": "$x$ と $\\dfrac{a}{x}$ のように、掛けると文字が消えて定数になる2つの和は、相加平均・相乗平均の合図。"
     },
     {
       "id": "b3",
       "patternId": "equality-check",
       "fragmentId": "f3",
       "title": "等号成立を確かめる",
-      "detail": "$\\ge 4$ が示せても、実際に $4$ になる $x$ がなければ最小値とは言えない。等号が成り立つ $x$ があるかを確かめる。"
+      "detail": "$\\ge m$ が示せても、実際に $m$ になる $x$ がなければ最小値とは言えない。等号が成り立つ $x$ があるかを確かめる。"
     },
     {
       "id": "x3",

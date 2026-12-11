@@ -49,7 +49,8 @@ export const powerOfPoint: Problem = {
     },
     {
       "id": "f3",
-      "priority": 3
+      "priority": 3,
+      "term": "t-length"
     },
     {
       "id": "f4",
@@ -68,14 +69,14 @@ export const powerOfPoint: Problem = {
     {
       "id": "a2",
       "fragmentId": "f1",
-      "title": "相似な三角形",
-      "detail": "円周角が等しいので $\\triangle PAC\\backsim\\triangle PDB$。方べきの定理は、この相似から出てくる。"
+      "title": "相似な三角形を見つける",
+      "detail": "弦が交わってできる2つの三角形は、円周角が等しいので相似になる。方べきの定理は、この相似から出てくる。"
     },
     {
       "id": "a3",
       "fragmentId": "f3",
-      "title": "$PD$ を $x$ とおく",
-      "detail": "求める長さを文字でおいて、式を立てる。"
+      "title": "求める長さを $x$ とおく",
+      "detail": "求める長さを文字でおいて、分かっている長さとの式を立てる。"
     },
     {
       "id": "a4",

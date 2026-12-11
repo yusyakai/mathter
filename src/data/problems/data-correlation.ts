@@ -52,7 +52,7 @@ export const correlation: Problem = {
       "id": "a1",
       "fragmentId": "f1",
       "title": "標準偏差の積",
-      "detail": "$3\\times4=12$。相関係数の分母になる。"
+      "detail": "2つの標準偏差を掛けたものが、相関係数の分母になる。"
     },
     {
       "id": "a2",

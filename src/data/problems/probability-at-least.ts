@@ -67,8 +67,8 @@ export const atLeast: Problem = {
     {
       "id": "a2",
       "fragmentId": "f1",
-      "title": "6以外の目は5通り",
-      "detail": "1回投げて6が出ない確率は $\\dfrac56$。"
+      "title": "目は6通り",
+      "detail": "1個のさいころの目は6通りで、どの目も同じ確率 $\\dfrac16$ で出る。ある目が出ない確率は $1-\\dfrac16$。"
     },
     {
       "id": "a3",
@@ -80,8 +80,8 @@ export const atLeast: Problem = {
     {
       "id": "x1",
       "fragmentId": "f4",
-      "title": "6が出る回数で分ける",
-      "detail": "1回・2回・3回出る場合を別々に求めてたす。",
+      "title": "場合に分けて足す",
+      "detail": "出る回数ごとに場合を分けて、それぞれの確率をたす。",
       "rejectedBy": [
         {
           "fragmentId": "f3",

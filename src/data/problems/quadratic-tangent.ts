@@ -6,7 +6,11 @@ export const tangent: Problem = {
   "unit": "数学Ⅰ 2次関数",
   "segments": [
     {
-      "text": "2次関数 "
+      "text": "2次関数",
+      "fragmentId": "f4"
+    },
+    {
+      "text": " "
     },
     {
       "text": "$y=x^2-2kx+k+2$",
@@ -42,9 +46,13 @@ export const tangent: Problem = {
       "term": "t-param"
     },
     {
-      "id": "f1",
+      "id": "f4",
       "priority": 3,
       "term": "t-quadfn"
+    },
+    {
+      "id": "f1",
+      "priority": 4
     }
   ],
   "associations": [
@@ -60,21 +68,21 @@ export const tangent: Problem = {
       "fragmentId": "f2",
       "patternId": "discriminant",
       "title": "判別式 $D$",
-      "detail": "$x$ 軸との共有点の個数は、$x^2-2kx+k+2=0$ の実数解の個数と同じ。判別式 $D$ の符号で分かる。"
+      "detail": "$x$ 軸との共有点の個数は、$y=0$ とおいた2次方程式の実数解の個数と同じ。判別式 $D$ の符号で分かる。"
     },
     {
       "id": "a3",
       "fragmentId": "f1",
       "patternId": "half-discriminant",
       "title": "$\\dfrac{D}{4}$ を使う",
-      "detail": "$x$ の係数が $-2k=2\\times(-k)$ の形なので、$\\dfrac{D}{4}=(-k)^2-1\\cdot(k+2)$ で計算が楽になる。"
+      "detail": "$x$ の係数が $2b'$ の形（偶数）のときは、$\\dfrac{D}{4}=b'^2-ac$ で計算すると楽。符号は $D$ と同じ。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
       "patternId": "condition-equation",
-      "title": "$k$ の方程式にする",
-      "detail": "求めるのは $k$。「接する」という条件を、$k$ だけの式に直せば解ける。"
+      "title": "文字の方程式にする",
+      "detail": "求めるのは定数の値。条件を、その文字だけの方程式に直せば解ける。"
     },
     {
       "id": "x2",
@@ -141,6 +149,7 @@ export const tangent: Problem = {
       "id": "s1",
       "text": "2次方程式 $x^2-2kx+k+2=0$ の判別式を $D$ とする。",
       "fromFragments": [
+        "f4",
         "f1",
         "f2"
       ],

@@ -27,7 +27,14 @@ export const bisector: Problem = {
       "fragmentId": "f2"
     },
     {
-      "text": " と辺 $BC$ の交点を $D$ とするとき、線分 $BD$ の長さを求めよ。"
+      "text": " と辺 $BC$ の交点を $D$ とするとき、"
+    },
+    {
+      "text": "線分 $BD$ の長さ",
+      "fragmentId": "f4"
+    },
+    {
+      "text": "を求めよ。"
     }
   ],
   "fragments": [
@@ -37,12 +44,17 @@ export const bisector: Problem = {
       "term": "t-bisector"
     },
     {
+      "id": "f4",
+      "priority": 2,
+      "term": "t-length"
+    },
+    {
       "id": "f1",
-      "priority": 2
+      "priority": 3
     },
     {
       "id": "f3",
-      "priority": 3
+      "priority": 4
     }
   ],
   "associations": [
@@ -56,15 +68,15 @@ export const bisector: Problem = {
     {
       "id": "a2",
       "fragmentId": "f1",
-      "title": "$AB:AC=3:2$",
-      "detail": "$6:4$ を簡単にする。"
+      "title": "2辺の比を簡単にする",
+      "detail": "2辺の長さが分かったら、その比を簡単な整数の比にしておく。"
     },
     {
       "id": "a3",
       "fragmentId": "f3",
       "patternId": "split-by-ratio",
-      "title": "$BC$ を比で分ける",
-      "detail": "長さ $5$ を $3:2$ に分けると、$BD=5\\times\\dfrac{3}{3+2}$。"
+      "title": "全体の長さを比で分ける",
+      "detail": "長さ $\\ell$ の線分を $m:n$ に分けると、一方は $\\ell\\times\\dfrac{m}{m+n}$、もう一方は $\\ell\\times\\dfrac{n}{m+n}$。"
     },
     {
       "id": "x1",
@@ -134,7 +146,8 @@ export const bisector: Problem = {
       "id": "s2",
       "text": "よって $BD=5\\times\\dfrac{3}{3+2}=3$",
       "fromFragments": [
-        "f3"
+        "f3",
+        "f4"
       ],
       "fromThoughts": [
         "a3",

@@ -62,20 +62,21 @@ export const intPart: Problem = {
       "fragmentId": "f1",
       "patternId": "rationalize",
       "title": "分母の有理化",
-      "detail": "分母・分子に $\\sqrt5+2$ を掛けると、分母が $(\\sqrt5)^2-2^2=1$ になる。"
+      "detail": "分母が $\\sqrt{p}-q$ の形なら、分母・分子に $\\sqrt{p}+q$ を掛ける。$(\\sqrt{p}-q)(\\sqrt{p}+q)=p-q^2$ となり、分母から根号が消える。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "int-part",
       "title": "整数ではさむ",
-      "detail": "$n\\le x<n+1$ となる整数 $n$ が、$x$ の整数部分。はさむには $\\sqrt5$ の大きさを知りたい。"
+      "detail": "$n\\le x<n+1$ となる整数 $n$ が、$x$ の整数部分。はさむには、根号をふくむ数のおよその大きさを調べる。"
     },
     {
       "id": "a3",
       "fragmentId": "f1",
-      "title": "$\\sqrt5$ の大きさ",
-      "detail": "$4<5<9$ だから $2<\\sqrt5<3$。"
+      "patternId": "int-part",
+      "title": "平方数ではさむ",
+      "detail": "$\\sqrt{p}$ の大きさは、$p$ を前後の平方数ではさんで調べる。$m^2<p<(m+1)^2$ なら $m<\\sqrt{p}<m+1$。"
     },
     {
       "id": "a4",
@@ -88,14 +89,14 @@ export const intPart: Problem = {
       "id": "a5",
       "fragmentId": "f4",
       "patternId": "shape-before-substitute",
-      "title": "$b+2$ の形を作る",
-      "detail": "$b^2+4b=(b+2)^2-4$ と変形できる。$b+2$ がきれいな数なら、代入より楽。"
+      "title": "式の形を整えてから代入",
+      "detail": "式の値は、そのまま代入するより、代入する数が簡単になる形に変形してから入れると楽。平方完成して $(\\ \\ )^2$ の中が簡単な数になれば、計算が軽くなる。"
     },
     {
       "id": "x1",
       "fragmentId": "f3",
-      "title": "$0.236\\cdots$ と書く",
-      "detail": "小数で書いて計算する。",
+      "title": "小数で近似する",
+      "detail": "根号を小数に直して計算する。",
       "rejectedBy": [
         {
           "fragmentId": "f4",

@@ -10,7 +10,14 @@ export const alwaysPositive: Problem = {
       "fragmentId": "f1"
     },
     {
-      "text": "、不等式 "
+      "text": "、"
+    },
+    {
+      "text": "不等式",
+      "fragmentId": "f4"
+    },
+    {
+      "text": " "
     },
     {
       "text": "$x^2+2kx+k+2>0$",
@@ -34,13 +41,17 @@ export const alwaysPositive: Problem = {
       "term": "t-all-real"
     },
     {
-      "id": "f2",
+      "id": "f4",
       "priority": 2,
       "term": "t-ineq"
     },
     {
+      "id": "f2",
+      "priority": 3
+    },
+    {
       "id": "f3",
-      "priority": 3,
+      "priority": 4,
       "term": "t-param"
     }
   ],
@@ -50,35 +61,35 @@ export const alwaysPositive: Problem = {
       "fragmentId": "f1",
       "patternId": "all-x",
       "title": "グラフ全体で考える",
-      "detail": "「すべての $x$ で成り立つ」とは、1つの $x$ ではなく全部の $x$ のこと。$y=x^2+2kx+k+2$ のグラフ全体が条件を満たすかを見る。"
+      "detail": "「すべての $x$ で成り立つ」とは、1つの $x$ ではなく全部の $x$ のこと。左辺を $y$ とおいたグラフ全体が、条件を満たすかを見る。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "ineq-sign",
-      "title": "$x$ 軸より上",
+      "title": "$>0$ は $x$ 軸より上",
       "detail": "$>0$ は、グラフが $x$ 軸より上にあるということ。"
     },
     {
       "id": "a3",
       "fragmentId": "f2",
       "patternId": "convex",
-      "title": "下に凸",
-      "detail": "$x^2$ の係数が正なので、グラフは下に凸。頂点が一番低い。頂点さえ $x$ 軸より上なら、全体が上にある。"
+      "title": "凸の向き",
+      "detail": "$x^2$ の係数が正なら下に凸（頂点が一番低い）、負なら上に凸（頂点が一番高い）。軸から離れるほど、頂点から遠ざかる。"
     },
     {
       "id": "a4",
       "fragmentId": "f2",
       "patternId": "half-discriminant",
       "title": "$\\dfrac{D}{4}$ を使う",
-      "detail": "$x$ の係数が $2k$（$2\\times\\square$ の形）なので、$\\dfrac{D}{4}=k^2-1\\cdot(k+2)$ で計算が楽になる。"
+      "detail": "$x$ の係数が $2b'$ の形（偶数）のときは、$\\dfrac{D}{4}=b'^2-ac$ で計算すると楽。符号は $D$ と同じ。"
     },
     {
       "id": "a5",
       "fragmentId": "f3",
       "patternId": "condition-equation",
-      "title": "$k$ の不等式にする",
-      "detail": "求めるのは $k$ の範囲。「すべての $x$ で成り立つ」という条件を、$k$ だけの不等式に直す。"
+      "title": "文字の不等式にする",
+      "detail": "求めるのは定数の値の範囲。「すべての $x$ で成り立つ」という条件を、その文字だけの不等式に直す。"
     },
     {
       "id": "x1",

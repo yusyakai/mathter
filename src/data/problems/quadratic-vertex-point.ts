@@ -53,14 +53,14 @@ export const vertexPoint: Problem = {
       "fragmentId": "f1",
       "patternId": "vertex-form",
       "title": "$y=a(x-p)^2+q$ とおく",
-      "detail": "頂点が分かっているときの形。頂点が $(1,\\,-2)$ なので $y=a(x-1)^2-2$ とおける。分からないのは $a$ だけ。"
+      "detail": "頂点 $(p,\\,q)$ が分かっているときの形。分からない文字は $a$ だけになる。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "substitute-point",
       "title": "座標を代入",
-      "detail": "点を通る ＝ その座標を式に入れると成り立つ。$x=3$，$y=6$ を入れると、$a$ の方程式ができる。"
+      "detail": "点を通る ＝ その点の座標を式に入れると成り立つ。分からない係数の方程式ができる。"
     },
     {
       "id": "a3",

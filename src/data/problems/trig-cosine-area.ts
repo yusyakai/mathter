@@ -64,34 +64,34 @@ export const cosineArea: Problem = {
       "fragmentId": "f1",
       "patternId": "two-sides-angle",
       "title": "2辺とその間の角",
-      "detail": "2辺 $AB$、$CA$ と、その間の角 $A$ が分かっている。これで三角形が1つに決まる。"
+      "detail": "2辺とその間の角が分かると、三角形が1つに決まる。残りの辺や面積も求められる。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "supplementary",
-      "title": "$\\cos120^\\circ=-\\dfrac12$",
-      "detail": "$\\cos(180^\\circ-\\theta)=-\\cos\\theta$ なので $\\cos120^\\circ=-\\cos60^\\circ$。"
+      "title": "$\\cos(180^\\circ-\\theta)=-\\cos\\theta$",
+      "detail": "鈍角の $\\cos$ は、$180^\\circ$ から引いた鋭角の $\\cos$ に、負の符号を付けたもの。鈍角なら $\\cos$ は負になる。"
     },
     {
       "id": "a3",
       "fragmentId": "f2",
-      "title": "$\\sin120^\\circ=\\dfrac{\\sqrt3}{2}$",
-      "detail": "$\\sin(180^\\circ-\\theta)=\\sin\\theta$ なので $\\sin120^\\circ=\\sin60^\\circ$。"
+      "title": "$\\sin(180^\\circ-\\theta)=\\sin\\theta$",
+      "detail": "鈍角の $\\sin$ は、$180^\\circ$ から引いた鋭角の $\\sin$ と同じ。三角形の角なら $\\sin$ はいつも正。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
       "patternId": "cosine-law",
       "title": "余弦定理",
-      "detail": "$BC^2=AB^2+CA^2-2\\cdot AB\\cdot CA\\cos A$。2辺と間の角から、残りの辺が出る。"
+      "detail": "$a^2=b^2+c^2-2bc\\cos A$。2辺とその間の角から、残りの辺が出る。"
     },
     {
       "id": "a5",
       "fragmentId": "f4",
       "patternId": "area-sine",
       "title": "$\\dfrac12 ab\\sin C$",
-      "detail": "2辺と間の角が分かれば、面積は $\\dfrac12\\cdot AB\\cdot CA\\sin A$。高さを求めなくてよい。"
+      "detail": "2辺とその間の角が分かれば、面積は $\\dfrac12 bc\\sin A$。高さを求めなくてよい。"
     }
   ],
   "combinations": [

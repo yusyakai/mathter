@@ -51,14 +51,14 @@ export const sineLaw: Problem = {
       "id": "a1",
       "fragmentId": "f1",
       "patternId": "opposite-pair",
-      "title": "角 $A$ の向かいの辺",
-      "detail": "$BC$ は角 $A$ と向かい合う辺。辺と、向かい合う角の組がそろっている。"
+      "title": "向かい合う辺と角の組",
+      "detail": "辺が分かったら、その辺と向かい合う角を確かめる。辺と向かいの角の組がそろうと、正弦定理が使える。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
-      "title": "$\\sin45^\\circ=\\dfrac{\\sqrt2}{2}$",
-      "detail": "直角二等辺三角形の辺の比 $1:1:\\sqrt2$ から。"
+      "title": "三角定規の辺の比",
+      "detail": "$30^\\circ$、$45^\\circ$、$60^\\circ$ の三角比は、三角定規の辺の比 $1:1:\\sqrt2$、$1:2:\\sqrt3$ から分かる。"
     },
     {
       "id": "a3",

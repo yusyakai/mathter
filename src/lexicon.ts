@@ -38,9 +38,29 @@ export function methodOf(id: string | undefined, lex: LexiconData = activeLexico
   return id ? lex.methods.find((m) => m.id === id) : undefined;
 }
 
-/** 連想に出す言い方（ことばごとの言い方がなければ、解き方のもの）。 */
+/** 連想に出す言い方（ことばごとの言い方がなければ、解き方のもの）。［ことば］があれば、問題では押したことばに置きかわる。 */
 export function entryTitle(entry: LexEntry, lex: LexiconData = activeLexicon()): string {
   return entry.title ?? methodOf(entry.method, lex)?.title ?? "";
+}
+
+/**
+ * 言い方や説明の中で、押した問題文のことばに置きかえる印（例：「個数＝［ことば］」は「5個」を押すと「個数＝5個」）。
+ * 数式（LaTeX）では使わない全角の文字にしている（{} は ${}_n\mathrm{C}_r$ などで使う）。
+ */
+export const WORDS = "［ことば］";
+
+/** 印［ことば］を、押した問題文のことばに置きかえる。 */
+export function fillWords(text: string, words: string): string {
+  return text.split(WORDS).join(words);
+}
+
+/** 着眼点の問題文の文字。 */
+export function fragmentText(problem: Problem, fragmentId: string): string {
+  return problem.segments
+    .filter((s) => s.fragmentId === fragmentId)
+    .map((s) => s.text)
+    .join("")
+    .trim();
 }
 
 export function entryDetail(entry: LexEntry, lex: LexiconData = activeLexicon()): string {
@@ -292,9 +312,10 @@ export function planProblem(problem: Problem, lex: LexiconData = activeLexicon()
   return termed.map((f) => {
     const others = termed.filter((g) => g.term.id !== f.term.id);
     const own = entriesOf(f.term.id, lex).filter((e) => methodOf(e.method, lex));
+    const words = fragmentText(problem, f.id);
     const results: EntryResult[] = own.map((e) => {
       const m = methodOf(e.method, lex)!;
-      const title = entryTitle(e, lex);
+      const title = fillWords(entryTitle(e, lex), words);
       if (titles.has(core(title)) || (m.patternId !== undefined && patterns.has(m.patternId))) {
         return { entry: e, title, stat: chance(f.term.id, m.id, lex, problem.id), outcome: { kind: "same" } };
       }
@@ -308,7 +329,7 @@ export function planProblem(problem: Problem, lex: LexiconData = activeLexicon()
         // 同じことばのほかの連想のうち、g があるときにいちばんよく使うもの
         const best = own
           .filter((o) => o !== e)
-          .map((o) => ({ title: entryTitle(o, lex), ...chanceWith(f.term.id, g.term.id, o.method, PRIOR, lex, problem.id) }))
+          .map((o) => ({ title: fillWords(entryTitle(o, lex), words), ...chanceWith(f.term.id, g.term.id, o.method, PRIOR, lex, problem.id) }))
           .filter((o) => o.k > s.k)
           .sort((a, b) => b.k - a.k)[0];
         return { fragmentId: g.id, reason: popReason(f.term, g.term, title, s, best) };
@@ -345,7 +366,7 @@ export function expandProblem(problem: Problem, lex: LexiconData = activeLexicon
         fragmentId: f.fragmentId,
         ...(m?.patternId ? { patternId: m.patternId } : {}),
         title: r.title,
-        detail: entryDetail(r.entry, lex),
+        detail: fillWords(entryDetail(r.entry, lex), fragmentText(problem, f.fragmentId)),
         ...(m?.graph ? { graph: m.graph } : {}),
         ...(r.outcome.rejectedBy.length > 0 ? { rejectedBy: r.outcome.rejectedBy } : {}),
         likely: r.outcome.likely,

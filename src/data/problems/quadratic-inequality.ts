@@ -48,27 +48,27 @@ export const inequality: Problem = {
       "fragmentId": "f1",
       "patternId": "ineq-graph",
       "title": "グラフで読む",
-      "detail": "2次不等式は、グラフと $x$ 軸の上下で読む。$y=x^2-x-6$ のグラフをかき、条件に合う $x$ の範囲を読み取る。"
+      "detail": "2次不等式は、グラフと $x$ 軸の上下で読む。左辺を $y$ とおいたグラフをかき、条件に合う $x$ の範囲を読み取る。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "factor-roots",
       "title": "$=0$ を解く",
-      "detail": "まず $=0$ とおいて解くと、$x$ 軸との交点が分かる。$x^2-x-6=(x-3)(x+2)$ なので、交点は $x=-2,\\ 3$。ここが解の範囲の境目になる。"
+      "detail": "まず $=0$ とおいて解くと、グラフと $x$ 軸の交点が分かる。ここが解の範囲の境目になる。"
     },
     {
       "id": "a3",
       "fragmentId": "f2",
       "patternId": "convex",
-      "title": "下に凸",
-      "detail": "$x^2$ の係数が正なので、グラフは下に凸。2つの交点の間で $x$ 軸より下、外側で上になる。"
+      "title": "凸の向き",
+      "detail": "$x^2$ の係数が正なら下に凸（頂点が一番低い）、負なら上に凸（頂点が一番高い）。軸から離れるほど、頂点から遠ざかる。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
       "patternId": "ineq-sign",
-      "title": "$x$ 軸より上",
+      "title": "$>0$ は $x$ 軸より上",
       "detail": "$>0$ は、グラフが $x$ 軸より上にある部分。$y>0$ となる $x$ の範囲を答える。"
     },
     {
@@ -79,7 +79,7 @@ export const inequality: Problem = {
       "rejectedBy": [
         {
           "fragmentId": "f1",
-          "reason": "2次不等式は $x$ 軸との交点が分かれば解ける。因数分解できるので、平方完成はいらない。"
+          "reason": "2次不等式は、$x$ 軸との交点が分かれば解ける。因数分解できるなら、平方完成はいらない。"
         }
       ]
     },

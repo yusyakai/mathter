@@ -47,8 +47,8 @@ export const binary: Problem = {
       "id": "a1",
       "fragmentId": "f2",
       "patternId": "base-weight",
-      "title": "右から $1,2,4,8$ の位",
-      "detail": "2進法では、右から順に $2^0,\\ 2^1,\\ 2^2,\\ 2^3$ の位。"
+      "title": "各位は $n$ の累乗",
+      "detail": "$n$ 進法では、右から順に $n^0,\\ n^1,\\ n^2,\\ \\dots$ の位。"
     },
     {
       "id": "a2",
@@ -59,8 +59,8 @@ export const binary: Problem = {
     {
       "id": "a3",
       "fragmentId": "f1",
-      "title": "使う数字は 0 と 1",
-      "detail": "2進法では、2 になると次の位に繰り上がる。"
+      "title": "$n$ になると繰り上がる",
+      "detail": "$n$ 進法では、$n$ になると次の位に繰り上がる。使う数字は $0$ から $n-1$ まで。"
     }
   ],
   "combinations": [

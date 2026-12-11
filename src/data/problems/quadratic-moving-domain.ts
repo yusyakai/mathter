@@ -6,7 +6,14 @@ export const movingDomain: Problem = {
   "unit": "数学Ⅰ 2次関数",
   "segments": [
     {
-      "text": "$a>0$ とする。2次関数 "
+      "text": "$a>0$ とする。"
+    },
+    {
+      "text": "2次関数",
+      "fragmentId": "f4"
+    },
+    {
+      "text": " "
     },
     {
       "text": "$y=x^2-2x+3$",
@@ -37,37 +44,41 @@ export const movingDomain: Problem = {
       "term": "t-maxmin"
     },
     {
-      "id": "f1",
+      "id": "f4",
       "priority": 2,
       "term": "t-quadfn"
     },
     {
+      "id": "f1",
+      "priority": 3
+    },
+    {
       "id": "f2",
-      "priority": 3,
+      "priority": 4,
       "term": "t-domain"
     }
   ],
   "associations": [
     {
       "id": "a1",
-      "fragmentId": "f1",
+      "fragmentId": "f4",
       "patternId": "complete-square",
       "title": "平方完成",
-      "detail": "平方完成すると、頂点と軸が分かる。$y=(x-1)^2+2$ なので、頂点は $(1,\\,2)$、軸は $x=1$。式に文字がないので、グラフは動かない。"
+      "detail": "$y=(x-p)^2+q$ のような形にすると、頂点 $(p,\\,q)$ と軸 $x=p$ が分かる。最大・最小の問題はまずここから。"
     },
     {
       "id": "a2",
       "fragmentId": "f1",
       "patternId": "convex",
-      "title": "下に凸",
-      "detail": "$x^2$ の係数が正なので、グラフは下に凸。頂点が一番低い。"
+      "title": "凸の向き",
+      "detail": "$x^2$ の係数が正なら下に凸（頂点が一番低い）、負なら上に凸（頂点が一番高い）。軸から離れるほど、頂点から遠ざかる。"
     },
     {
       "id": "a3",
       "fragmentId": "f2",
       "patternId": "domain-moves",
-      "title": "右端 $x=a$ が動く",
-      "detail": "定義域に文字があるので、区間のほうが動く。左端は $x=0$ のまま、右端 $x=a$ だけが動く。$a$ が小さいと頂点まで届かない。",
+      "title": "区間の端が動く",
+      "detail": "定義域に文字があると、グラフではなく区間のほうが動く。端が動くと、頂点が区間に入ったり入らなかったりする。",
       "graph": {
         "expr": "x^2-2x+3",
         "param": {
@@ -133,6 +144,7 @@ export const movingDomain: Problem = {
       "id": "s1",
       "text": "$y=(x-1)^2+2$ と変形できる。グラフは下に凸の放物線で、軸は $x=1$、頂点は $(1,\\,2)$。",
       "fromFragments": [
+        "f4",
         "f1"
       ],
       "fromThoughts": [

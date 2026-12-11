@@ -63,38 +63,38 @@ export const conditional: Problem = {
     {
       "id": "a1",
       "fragmentId": "f1",
-      "title": "全部で5個",
-      "detail": "赤3個・白2個。同じ色の玉も区別して考える。"
+      "title": "全部で何個か",
+      "detail": "色ごとの個数をたして、全部で何個あるかを確かめる。同じ色の玉も区別して考える。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "without-replacement",
       "title": "戻さないので減る",
-      "detail": "1回目に取った玉は袋に戻らない。2回目は4個の中から取る。"
+      "detail": "取った玉は袋に戻らないので、次は1個少ない中から取る。"
     },
     {
       "id": "a3",
       "fragmentId": "f3",
       "patternId": "condition-narrow",
       "title": "全体を A にしぼる",
-      "detail": "「1回目が赤」が起きた場合だけを全体と考え直す。"
+      "detail": "条件（〜であったとき）が起きた場合だけを、全体と考え直す。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
       "title": "$P(A\\cap B)\\div P(A)$",
-      "detail": "1回目が赤の確率 $\\dfrac35$ と、2回とも赤の確率 $\\dfrac35\\cdot\\dfrac24=\\dfrac3{10}$ から、割り算で求めることもできる。"
+      "detail": "条件付き確率は $P_A(B)=\\dfrac{P(A\\cap B)}{P(A)}$。$A$ が起こる確率と、$A$ と $B$ がともに起こる確率から、割り算で求めることもできる。"
     },
     {
       "id": "x1",
       "fragmentId": "f4",
-      "title": "2回とも赤の確率",
-      "detail": "$\\dfrac35\\times\\dfrac24$ を計算する。",
+      "title": "ともに起こる確率",
+      "detail": "$A$ と $B$ がともに起こる確率 $P(A\\cap B)$ を計算する。",
       "rejectedBy": [
         {
           "fragmentId": "f3",
-          "reason": "「1回目が赤であったとき」なので、1回目が赤だった場合だけで考える。2回とも赤の確率 $\\dfrac3{10}$ とはちがう。"
+          "reason": "「〜であったとき」なので、〜が起きた場合だけで考える。ともに起こる確率 $P(A\\cap B)$ とはちがう。"
         }
       ]
     }

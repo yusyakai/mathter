@@ -47,27 +47,27 @@ export const remainder: Problem = {
       "id": "a1",
       "fragmentId": "f1",
       "patternId": "remainder-form",
-      "title": "$n=3k+2$ と表す",
-      "detail": "3で割って2余る整数は、整数 $k$ を使って $3k+2$ と書ける。"
+      "title": "$a=bq+r$ と表す",
+      "detail": "$b$ で割って $r$ 余る整数は、整数 $q$ を使って $bq+r$ と書ける。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
-      "title": "$m=3l+1$ と表す",
-      "detail": "3で割って1余る整数は、整数 $l$ を使って $3l+1$ と書ける。"
+      "title": "別の文字でおく",
+      "detail": "2つ目の整数は、1つ目とは別の文字を使って表す。同じ文字を使うと、同じ数になってしまう。"
     },
     {
       "id": "a3",
       "fragmentId": "f3",
-      "title": "3の倍数の部分は無視",
-      "detail": "3の倍数の部分は、3で割ると余り $0$。余りには影響しない。"
+      "title": "割る数の倍数の部分は無視",
+      "detail": "割る数の倍数の部分は、割ると余り $0$。余りには影響しない。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
       "patternId": "remainder-only",
       "title": "余りだけで計算する",
-      "detail": "$n+2m$ の余りは、$2+2\\times1=4$ を3で割った余りと同じ。"
+      "detail": "和や積の余りは、それぞれの余りだけで計算できる。最後に、割る数より小さくなるように直す。"
     }
   ],
   "combinations": [

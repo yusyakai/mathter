@@ -6,7 +6,11 @@ export const meanVariance: Problem = {
   "unit": "数学Ⅰ データの分析",
   "segments": [
     {
-      "text": "5個のデータ "
+      "text": "5個",
+      "fragmentId": "f4"
+    },
+    {
+      "text": "のデータ "
     },
     {
       "text": "$2,\\ 4,\\ 6,\\ 8,\\ 10$",
@@ -36,13 +40,18 @@ export const meanVariance: Problem = {
       "priority": 1
     },
     {
-      "id": "f2",
+      "id": "f4",
       "priority": 2,
+      "term": "t-count"
+    },
+    {
+      "id": "f2",
+      "priority": 3,
       "term": "t-mean"
     },
     {
       "id": "f3",
-      "priority": 3,
+      "priority": 4,
       "term": "t-var"
     }
   ],
@@ -50,15 +59,15 @@ export const meanVariance: Problem = {
     {
       "id": "a1",
       "fragmentId": "f1",
-      "title": "等間隔に並んでいる",
-      "detail": "2ずつ増えていて、真ん中の $6$ を中心に左右対称。"
+      "title": "等間隔なら真ん中が平均値",
+      "detail": "等間隔に並ぶデータは、真ん中の値を中心に左右対称。平均値は真ん中の値になる。"
     },
     {
       "id": "a2",
       "fragmentId": "f2",
       "patternId": "mean-sum",
       "title": "合計÷個数",
-      "detail": "$(2+4+6+8+10)\\div5$。"
+      "detail": "平均値は、値の合計を個数で割ったもの。"
     },
     {
       "id": "a3",
@@ -129,6 +138,7 @@ export const meanVariance: Problem = {
       "text": "平均値は $\\dfrac{2+4+6+8+10}{5}=6$",
       "fromFragments": [
         "f1",
+        "f4",
         "f2"
       ],
       "fromThoughts": [
@@ -152,6 +162,7 @@ export const meanVariance: Problem = {
       "id": "s3",
       "text": "分散は $\\dfrac{16+4+0+4+16}{5}=8$",
       "fromFragments": [
+        "f4",
         "f3"
       ],
       "fromThoughts": [

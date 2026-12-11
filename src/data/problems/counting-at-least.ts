@@ -60,8 +60,8 @@ export const countAtLeast: Problem = {
       "id": "a1",
       "fragmentId": "f3",
       "patternId": "complement",
-      "title": "全体から全員男子を引く",
-      "detail": "「女子が少なくとも1人」の反対は「女子が1人もいない＝全員男子」。全体から引く。"
+      "title": "全体から「1人もいない」を引く",
+      "detail": "「少なくとも1人」の反対は「1人もいない」。全体の数から引く。"
     },
     {
       "id": "a2",
@@ -73,21 +73,21 @@ export const countAtLeast: Problem = {
     {
       "id": "a3",
       "fragmentId": "f1",
-      "title": "全部で7人",
-      "detail": "男女合わせて7人の中から選ぶ。"
+      "title": "全部で何人か",
+      "detail": "グループごとの人数をたして、全体の人数を確かめる。その全体から選ぶ。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
-      "title": "女子の人数で分ける",
-      "detail": "女子1人・2人・3人の場合をたしても求められる。${}_3\\mathrm{C}_1\\cdot{}_4\\mathrm{C}_2+{}_3\\mathrm{C}_2\\cdot{}_4\\mathrm{C}_1+{}_3\\mathrm{C}_3=18+12+1$。"
+      "title": "場合に分けて足す",
+      "detail": "「少なくとも1人」は、1人の場合・2人の場合・…に分けて、たしても求められる。"
     },
     {
       "id": "x1",
       "fragmentId": "f4",
       "patternId": "permutation",
-      "title": "順列 ${}_7\\mathrm{P}_3$",
-      "detail": "7人から3人を並べる数。",
+      "title": "順列 ${}_n\\mathrm{P}_r$",
+      "detail": "$n$ 人から $r$ 人を選んで、1列に並べる数。",
       "rejectedBy": [
         {
           "fragmentId": "f2",

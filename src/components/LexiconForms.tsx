@@ -222,6 +222,7 @@ export function EntryForm({
         </p>
       )}
       <TextField label="このことばのときだけの言い方（空なら、解き方の言い方）" value={title} onChange={setTitle} tools />
+      <p className="guide">言い方に［ことば］と書くと、問題では押したことばに置きかわります（例：「個数＝［ことば］」は「5個」を押すと「個数＝5個」）。</p>
       <TextField label="このことばのときだけの説明（空なら、解き方の説明）" value={detail} onChange={setDetail} rows={2} tools />
       {stat && (
         <p className="guide">

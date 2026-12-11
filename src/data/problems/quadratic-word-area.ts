@@ -47,8 +47,8 @@ export const wordArea: Problem = {
       "id": "a1",
       "fragmentId": "f3",
       "patternId": "set-variable",
-      "title": "$x$ の式で表す",
-      "detail": "最大値を求めたい量（面積）を、1つの文字 $x$ の式で表す。そうすれば、関数の最大値の問題になる。"
+      "title": "1つの文字で表す",
+      "detail": "最大値を求めたい量を、1つの文字（$x$ など）の式で表す。そうすれば、関数の最大値の問題になる。"
     },
     {
       "id": "a2",
@@ -68,15 +68,15 @@ export const wordArea: Problem = {
       "id": "a4",
       "fragmentId": "f1",
       "patternId": "constraint-relation",
-      "title": "縦＋横＝$10$",
-      "detail": "針金の長さが一定なので、周の長さは $20$。縦と横の和は $10$ で、一方が決まれば、もう一方も決まる。"
+      "title": "縦＋横＝周の半分",
+      "detail": "針金の長さが、長方形の周の長さになる。縦と横の和は周の長さの半分で、一方が決まればもう一方も決まる。"
     },
     {
       "id": "a5",
       "fragmentId": "f1",
       "patternId": "variable-range",
-      "title": "$x$ の範囲",
-      "detail": "長さは正の数なので、縦も横も正。そこから $x$ のとりうる範囲が決まり、最大値はその範囲の中で考える。"
+      "title": "長さは正の数",
+      "detail": "長さは正の数なので、縦も横も正。そこから文字のとりうる範囲が決まる。最大値は、その範囲の中で考える。"
     },
     {
       "id": "x1",

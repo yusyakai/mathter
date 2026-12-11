@@ -10,7 +10,14 @@ export const axisMax: Problem = {
       "fragmentId": "f1"
     },
     {
-      "text": "とする。2次関数 "
+      "text": "とする。"
+    },
+    {
+      "text": "2次関数",
+      "fragmentId": "f5"
+    },
+    {
+      "text": " "
     },
     {
       "text": "$y=x^2-2ax$",
@@ -41,18 +48,22 @@ export const axisMax: Problem = {
       "term": "t-maxmin"
     },
     {
-      "id": "f2",
+      "id": "f5",
       "priority": 2,
       "term": "t-quadfn"
     },
     {
+      "id": "f2",
+      "priority": 3
+    },
+    {
       "id": "f1",
-      "priority": 3,
+      "priority": 4,
       "term": "t-param"
     },
     {
       "id": "f3",
-      "priority": 4,
+      "priority": 5,
       "term": "t-domain"
     }
   ],
@@ -61,29 +72,29 @@ export const axisMax: Problem = {
       "id": "a1",
       "fragmentId": "f1",
       "patternId": "param-moves",
-      "title": "$a$ でグラフが動く",
-      "detail": "式に文字 $a$ を含む。$a$ の値が決まっていないので、グラフは1つに決まらない。何が動くのかを調べる。"
+      "title": "文字でグラフが動く",
+      "detail": "式に文字（定数）を含むと、その値でグラフが動き、1つに決まらない。文字によって何が動くのか（軸か、頂点の高さか）を調べる。"
     },
     {
       "id": "a2",
-      "fragmentId": "f2",
+      "fragmentId": "f5",
       "patternId": "complete-square",
       "title": "平方完成",
-      "detail": "平方完成すると軸が分かる。$y=(x-a)^2-a^2$ なので、軸は $x=a$。"
+      "detail": "$y=(x-p)^2+q$ のような形にすると、頂点 $(p,\\,q)$ と軸 $x=p$ が分かる。最大・最小の問題はまずここから。"
     },
     {
       "id": "a3",
       "fragmentId": "f2",
       "patternId": "convex",
-      "title": "下に凸",
-      "detail": "$x^2$ の係数が正なので、グラフは下に凸。軸から離れるほど $y$ は大きくなる。"
+      "title": "凸の向き",
+      "detail": "$x^2$ の係数が正なら下に凸（頂点が一番低い）、負なら上に凸（頂点が一番高い）。軸から離れるほど、頂点から遠ざかる。"
     },
     {
       "id": "a4",
       "fragmentId": "f3",
       "patternId": "domain-ends",
-      "title": "端点 $x=0,\\ 2$",
-      "detail": "定義域に制限があるので、端点が候補になる。区間の両端は $x=0$ と $x=2$。そのまん中は $x=1$。"
+      "title": "端点も候補",
+      "detail": "定義域に制限があると、グラフの一部分しか使えない。最大・最小は頂点だけでなく、端点でとることもある。"
     },
     {
       "id": "a5",
@@ -100,7 +111,7 @@ export const axisMax: Problem = {
       "rejectedBy": [
         {
           "fragmentId": "f2",
-          "reason": "$x^2$ の係数が正（下に凸）なので、頂点は一番低い所。最大にはならない。"
+          "reason": "$x^2$ の係数が正（下に凸）のとき、頂点は一番低い所。最大にはならない。"
         }
       ]
     }
@@ -172,6 +183,7 @@ export const axisMax: Problem = {
       "text": "$y=(x-a)^2-a^2$ と変形できる。グラフは下に凸の放物線で、軸は $x=a$。",
       "fromFragments": [
         "f1",
+        "f5",
         "f2"
       ],
       "fromThoughts": [
