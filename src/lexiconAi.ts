@@ -176,8 +176,8 @@ export function parseAdditions(text: string): { add: Additions; notes: string[] 
 // ---- 今の辞書の書き出し ----
 
 /**
- * 今の辞書から、AIに渡す一覧を作る。ことば・解き方・型はすべて、連想はこの単元にかかわるもの
- * （この単元と、単元をまたぐことばの連想、この単元の解き方への連想）。
+ * 今の辞書から、AIに渡す一覧を作る。ことば・解き方・連想・型はすべて
+ * （ほかの単元のことばも資料の問いに出る。「または」の連想を知らないと、同じ連想を作り直す）。
  * withoutUnit なら、この単元のことば・解き方・型と、それにかかわる連想を除く（ゼロから作ってくらべるため）。
  */
 export function exportCurrent(lex: LexiconData, patterns: Pattern[], unit: string, withoutUnit = false): Current {
@@ -188,8 +188,6 @@ export function exportCurrent(lex: LexiconData, patterns: Pattern[], unit: strin
   const termIds = new Set(terms.map((t) => t.id));
   const methodIds = new Set(methods.map((m) => m.id));
   const patternIds = new Set(pats.map((p) => p.id));
-  const near = new Set(terms.filter((t) => t.unit === unit || t.unit === CROSS_UNIT).map((t) => t.id));
-  const unitMethods = new Set(methods.filter((m) => m.unit === unit).map((m) => m.id));
   return {
     unit,
     terms: terms.map(({ id, label, unit, aliases }) => ({ id, label, unit, aliases })),
@@ -201,7 +199,7 @@ export function exportCurrent(lex: LexiconData, patterns: Pattern[], unit: strin
       ...(patternId && patternIds.has(patternId) ? { patternId } : {}),
     })),
     entries: lex.entries
-      .filter((e) => termIds.has(e.term) && methodIds.has(e.method) && (near.has(e.term) || unitMethods.has(e.method)))
+      .filter((e) => termIds.has(e.term) && methodIds.has(e.method))
       .map(({ term, method, title, detail }) => ({
         term,
         method,

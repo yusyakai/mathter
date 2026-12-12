@@ -119,8 +119,10 @@ describe("資料から辞書を作る道具", () => {
     const terms = new Set(without.terms.map((t) => t.id));
     const methods = new Set(without.methods.map((m) => m.id));
     expect(without.entries.every((e) => terms.has(e.term) && methods.has(e.method))).toBe(true);
-    // この単元のことばの連想は入る
-    expect(all.entries.some((e) => lex.terms.find((t) => t.id === e.term)?.unit === unit)).toBe(true);
+    // ほかの単元のことばの連想も、すべて入る（「または」→「重なりを1回引く」を作り直さないため）
+    expect(all.entries.length).toBe(lex.entries.length);
+    expect(without.entries.length).toBe(lex.entries.filter((e) => terms.has(e.term) && methods.has(e.method)).length);
+    expect(without.entries.some((e) => e.term === "t-or" && e.method === "m-incl")).toBe(true);
   });
 
   it("根拠と形がそろった足す分は通る", () => {
