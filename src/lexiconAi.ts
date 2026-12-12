@@ -1,7 +1,7 @@
 import katex from "katex";
 import { patterns as appPatterns } from "./data/patterns";
 import { problems as builtinProblems } from "./data/problems";
-import { findTerms, likelySize, normText, planProblem, problemText, wordSpans } from "./lexicon";
+import { findTerms, likelySize, normText, planProblem, problemText, termHits, wordSpans } from "./lexicon";
 import type { EntryResult } from "./lexicon";
 import type { LexEntry, LexiconData, Method, Pattern, Problem, Term } from "./types";
 import { mathRanges } from "./words";
@@ -13,7 +13,7 @@ import { mathRanges } from "./words";
  */
 
 /** いまの指示（prompt.md）の版。 */
-export const PROMPT_VERSION = "v1";
+export const PROMPT_VERSION = "v2";
 /** どの単元にも置くことば。 */
 export const CROSS_UNIT = "単元をまたぐことば";
 
@@ -388,15 +388,34 @@ function similarity(a: string, b: string): number {
   return (2 * both) / (x.size + y.size);
 }
 
-/** 写していないかを見る。例の5文字の並びのうち、もとの文にもある割合と、いちばん長い同じ文の長さ。 */
-export function copyScore(example: string, original: string): { shared: number; longest: number } {
-  const a = normText(example);
-  const b = normText(original);
+/** 数式の命令の名前と {}^_ を除いた文字の位置（写しは、画面で見える形に近い文字でくらべる。「\mathrm{A}」は「A」）。 */
+function shownIndexes(s: string): number[] {
+  const drop = new Array<boolean>(s.length).fill(false);
+  for (const m of s.matchAll(/\\[a-zA-Z]+|[{}^_\\]/g)) for (let i = m.index ?? 0; i < (m.index ?? 0) + m[0].length; i++) drop[i] = true;
+  return Array.from({ length: s.length }, (_, i) => i).filter((i) => !drop[i]);
+}
+
+/**
+ * 写していないかを見る。例の5文字の並びのうち、もとの文にもある割合と、いちばん長い同じ文の長さ（どちらも、数式は見える文字で数える）。
+ * 辞書を渡すと、割合は例の中の辞書のことばを除いた所で数える（類題でも辞書のことばはそのまま残すので、短い例ほど割合が上がってしまうため）。
+ */
+export function copyScore(example: string, original: string, lex?: LexiconData): { shared: number; longest: number } {
+  const na = normText(example);
+  const inWord = new Array<boolean>(na.length).fill(false);
+  if (lex) for (const h of termHits(example, lex)) for (let i = h.start; i < h.end; i++) inWord[i] = true;
+  const shownA = shownIndexes(na);
+  const a = shownA.map((i) => na[i]).join("");
+  const word = shownA.map((i) => inWord[i]);
+  const nb = normText(original);
+  const b = shownIndexes(nb)
+    .map((i) => nb[i])
+    .join("");
   const grams = new Set<string>();
   for (let i = 0; i + 5 <= b.length; i++) grams.add(b.slice(i, i + 5));
   let total = 0;
   let hit = 0;
   for (let i = 0; i + 5 <= a.length; i++) {
+    if (word.slice(i, i + 5).some(Boolean)) continue;
     total++;
     if (grams.has(a.slice(i, i + 5))) hit++;
   }
@@ -416,8 +435,8 @@ export function copyScore(example: string, original: string): { shared: number; 
   return { shared: total === 0 ? 0 : hit / total, longest };
 }
 /** これを超えたら、写しに近い。 */
-export const COPY_SHARED = 0.6;
-export const COPY_LONGEST = 30;
+export const COPY_SHARED = 0.4;
+export const COPY_LONGEST = 20;
 
 /** ヒントに入れてよい、ありふれた数。 */
 const COMMON_NUMBERS = new Set(["0", "1", "2", "3", "10", "90", "100", "180", "360"]);
@@ -633,7 +652,7 @@ export function checkAdditions(
       const lost = [...before].filter((t) => !after.has(t)).map(termName);
       if (added.length > 0) err("example", i, where, `もとの問いにない辞書のことばが入っています（${added.join("、")}）。`);
       if (lost.length > 0) warn("example", i, where, `もとの問いにある辞書のことばがありません（${lost.join("、")}）。`);
-      const c = copyScore(x.text, q.text);
+      const c = copyScore(x.text, q.text, lex);
       if (c.shared > COPY_SHARED || c.longest >= COPY_LONGEST) {
         err("example", i, where, `もとの問いの文に近すぎます（同じ5文字の並び ${Math.round(c.shared * 100)}%、同じ文の長さ ${c.longest}字）。`);
       }

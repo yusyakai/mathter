@@ -261,6 +261,11 @@ export function spotProblem(problem: Problem, lex: LexiconData = activeLexicon()
   return changed ? { ...problem, segments, fragments: [...problem.fragments, ...added] } : problem;
 }
 
+/** 文の中にある辞書のことばと、その場所（normText した文の中の位置。長い書き方を先に取る）。 */
+export function termHits(text: string, lex: LexiconData = activeLexicon()): { term: string; start: number; end: number }[] {
+  return hitsOf(text, lex);
+}
+
 /** 文の中にある辞書のことば（出てくる順）。 */
 export function findTerms(text: string, lex: LexiconData = activeLexicon()): string[] {
   return [...new Set(hitsOf(text, lex).map((h) => h.term))];

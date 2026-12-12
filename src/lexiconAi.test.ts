@@ -58,7 +58,7 @@ const example = (over: Partial<Additions["examples"][number]> = {}) => ({
 });
 
 const additions = (over: Partial<Additions> = {}): Additions => ({
-  version: "v1",
+  version: "v2",
   unit: "数学Ⅰ 2次関数",
   terms: [{ id: "new:cut", label: "切り取る線分", unit: "数学Ⅰ 2次関数", aliases: ["切り取る線分"] }],
   methods: [{ id: "new:root-diff", unit: "数学Ⅰ 2次関数", title: "交点の差で長さ", detail: "2つの解の差を考える。" }],
@@ -207,6 +207,17 @@ describe("資料から辞書を作る道具", () => {
     expect(errors).toContain("もとの問いにない辞書のことばが入っています（切り取る線分）");
     expect(errors).toContain("もとの問いの文に近すぎます");
     expect(copyScore("abcdefgh", "xxabcdefghxx").longest).toBe(8);
+  });
+
+  it("写しの割合は辞書のことばを除いて数え、数式は見える文字でくらべる", () => {
+    // 短い類題は辞書のことばが多いので、ことばを除かないと割合が高くなる
+    const original = "2次関数 $y=x^2-4x+3$ がある。\nグラフが切り取る線分の長さは ［イ］ である。";
+    const similar = "2次関数 $y=x^2-6x+5$ のグラフが切り取る線分の長さを求めよ。";
+    const lex = withAdditions(currentLexicon(current), additions());
+    expect(copyScore(similar, original).shared).toBeGreaterThan(0.4);
+    expect(copyScore(similar, original, lex).shared).toBeLessThan(0.4);
+    // 「\mathrm{A}」は「A」1字として数える（人の名前の記号を同じにしただけで、長い写しにならない）
+    expect(copyScore("$\\mathrm{A},\\mathrm{B},\\mathrm{C}$ の3人で試合をする。", "$\\mathrm{A},\\mathrm{B},\\mathrm{C}$ の3人でリーグ戦を行う。").longest).toBe(9);
   });
 
   it("ヒントに資料の式を書いたり、題を長くしたりすると通らない", () => {
