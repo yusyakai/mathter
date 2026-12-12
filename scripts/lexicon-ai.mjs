@@ -70,9 +70,9 @@ if (command === "export") {
 } else if (command === "check") {
   const [file] = args;
   if (!file) fail("使い方：npm run lexicon -- check <additions.json> [--source <source.md>] [--current <current.json>]");
-  const { add, check, score } = checkOne(file, flags.source, flags.current);
+  const { add, check, score, lex } = checkOne(file, flags.source, flags.current);
   const out = flags.out ?? join(dirname(file), "report.md");
-  writeFileSync(out, ai.checkReport(file, add, check, score));
+  writeFileSync(out, ai.checkReport(file, add, check, score, lex));
   console.log(`${out}：通らないもの ${check.errors.length}、見るとよいもの ${check.warnings.length}`);
   for (const [k, v] of ai.scoreRows(score)) console.log(`  ${k}：${v}`);
 } else if (command === "compare") {
@@ -81,7 +81,7 @@ if (command === "export") {
   const rivals = pairs.map((pair) => {
     const [name, file] = pair.split("=");
     const r = checkOne(file, source, flags.current);
-    writeFileSync(join(dirname(file), "report.md"), ai.checkReport(file, r.add, r.check, r.score));
+    writeFileSync(join(dirname(file), "report.md"), ai.checkReport(file, r.add, r.check, r.score, r.lex));
     return { name, ...r };
   });
   const questions = ai.parseSource(read(source));

@@ -815,7 +815,7 @@ export function scoreRows(s: PredictScore): [string, string][] {
 // ---- 報告 ----
 
 /** 確かめの結果を Markdown にする（資料の文は入れない）。 */
-export function checkReport(name: string, add: Additions, result: CheckResult, score: PredictScore): string {
+export function checkReport(name: string, add: Additions, result: CheckResult, score: PredictScore, lex?: LexiconData): string {
   const c = result.counts;
   const lines = [
     `# 確かめの結果：${name}`,
@@ -857,7 +857,31 @@ export function checkReport(name: string, add: Additions, result: CheckResult, s
     for (const p of add.proposals) lines.push(`- ［${p.about}］${p.text}（${p.why}）`);
     lines.push("");
   }
+  if (lex) lines.push(...contentsOf(add, lex));
   return lines.join("\n");
+}
+
+/** 足す分の中身を、人が読む形で並べる（ことば・解き方・連想・例）。名前は lex から引く。 */
+function contentsOf(add: Additions, lex: LexiconData): string[] {
+  const term = (id: string) => lex.terms.find((t) => t.id === id)?.label ?? id;
+  const method = (id: string) => lex.methods.find((m) => m.id === id)?.title ?? id;
+  const lines = ["## 中身", "", "### ことば", ""];
+  for (const t of add.terms) lines.push(`- ${t.label ?? term(t.id)}${t.id.startsWith("new:") ? "" : "（今のことばに書き方を足す）"}：${t.aliases.join("、")}`);
+  lines.push("", "### 解き方", "");
+  for (const m of add.methods) lines.push(`- **${m.title}**：${m.detail}`);
+  lines.push("", "### 連想（ことば → 解き方）", "");
+  const byTerm = new Map<string, string[]>();
+  for (const e of add.entries) byTerm.set(e.term, [...(byTerm.get(e.term) ?? []), e.title ?? method(e.method)]);
+  for (const [t, titles] of byTerm) lines.push(`- ${term(t)} → ${titles.join("・")}`);
+  lines.push("", "### 例", "");
+  for (const x of add.examples) {
+    lines.push(`#### ${x.source}`, "", x.text.replace(/\n/g, "  \n"), "", `- 使う：${x.methods.map(method).join("・") || "—"}`);
+    for (const t of x.tempting ?? []) lines.push(`- 使わない：${method(t.method)}（${t.why}）`);
+    if (x.terms && x.terms.length > 0) lines.push(`- 数式の中のことば：${x.terms.map(term).join("・")}`);
+    if (x.answer) lines.push(`- 答え：${x.answer}`);
+    lines.push("");
+  }
+  return lines;
 }
 
 // ---- 今の辞書とのくらべ ----

@@ -4,6 +4,7 @@ import {
   type Additions,
   type Current,
   checkAdditions,
+  checkReport,
   casesOfAdditions,
   compareReport,
   copyScore,
@@ -163,6 +164,19 @@ describe("資料から辞書を作る道具", () => {
     const errors = whats(checkAdditions(add, current, parseSource(source)).errors);
     expect(errors).toContain("題に、$ で囲んでいない数式（「_n」「\\mathrm{P}」「_r」）があります。");
     expect(errors).toContain("$ で囲んでいない数式（「^2」「\\frac{1}」「\\le」）があります。");
+  });
+
+  it("確かめの結果に、足す分の中身を人が読む形で付ける", () => {
+    const add = additions();
+    const lex = withAdditions(currentLexicon(current), add);
+    const qs = parseSource(source);
+    const report = checkReport("a.json", add, checkAdditions(add, current, qs), predict(lex, casesOfAdditions(add)), lex);
+    const part = report.split("## 中身")[1];
+    expect(part).toContain("- 切り取る線分：切り取る線分");
+    expect(part).toContain("- 最大値・最小値 → 微分");
+    expect(part).toContain("#### 共テ-R7本-1A-2-(2)");
+    expect(part).toContain("- 使う：交点の差で長さ");
+    expect(part).toContain("- 使わない：微分（平方完成で足りる）");
   });
 
   it("1文字の書き方は、ほかのことばの中で押せる所を知らせる", () => {
