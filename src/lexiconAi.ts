@@ -13,7 +13,7 @@ import { mathRanges } from "./words";
  */
 
 /** いまの指示（prompt.md）の版。 */
-export const PROMPT_VERSION = "v2";
+export const PROMPT_VERSION = "v3";
 /** どの単元にも置くことば。 */
 export const CROSS_UNIT = "単元をまたぐことば";
 

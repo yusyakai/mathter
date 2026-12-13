@@ -58,7 +58,7 @@ const example = (over: Partial<Additions["examples"][number]> = {}) => ({
 });
 
 const additions = (over: Partial<Additions> = {}): Additions => ({
-  version: "v2",
+  version: "v3",
   unit: "数学Ⅰ 2次関数",
   terms: [{ id: "new:cut", label: "切り取る線分", unit: "数学Ⅰ 2次関数", aliases: ["切り取る線分"] }],
   methods: [{ id: "new:root-diff", unit: "数学Ⅰ 2次関数", title: "交点の差で長さ", detail: "2つの解の差を考える。" }],
