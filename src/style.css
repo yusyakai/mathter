@@ -490,7 +490,7 @@ li.problem-item:hover { border-color: var(--line); }
   position: absolute; z-index: 2; min-width: 0; min-height: 0; padding: 0.3em 0.45em;
 }
 .stage .bubble-text { max-width: none; }
-/* 起こりやすさで大きさを変える（場所は、いちばん大きくなったときの分をとってある） */
+/* 起こりやすさで大きさを変える */
 .stage .bubble { transition: opacity 0.2s, transform 0.2s, left 0.35s, top 0.35s, width 0.35s, height 0.35s, font-size 0.35s; }
 .stage .bubble.is-small { font-size: calc(0.95rem * 0.8); font-weight: 400; }
 .stage .bubble.is-large { font-size: calc(0.95rem * 1.25); }
@@ -500,6 +500,12 @@ li.problem-item:hover { border-color: var(--line); }
   border: 2px dashed color-mix(in srgb, var(--hue) 45%, transparent); color: var(--muted); font-weight: 400; opacity: 0.45;
 }
 .bubble.is-ghost .bubble-text { text-decoration: line-through; }
+/* 自分で消した跡は点線（作る人が決めたはじけ方と見分ける）。タップすると「もどす」が出る */
+.bubble.is-ghost.is-self { border-style: dotted; }
+.ghost-restore {
+  margin-left: 8px; padding: 2px 12px; border-radius: 999px; border: 1.5px solid var(--accent);
+  background: var(--panel); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
+}
 .bubble.is-ghost[aria-expanded="true"] { opacity: 0.8; }
 @keyframes ghost-in { from { opacity: 0; } to { opacity: 0.45; } }
 .ghost-reason {

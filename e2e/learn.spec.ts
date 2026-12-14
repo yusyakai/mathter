@@ -94,6 +94,61 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、起�
   await expect(page.locator(".ghost-reason")).toHaveCount(0);
 });
 
+test("いらないと思ったシャボン玉は、ダブルクリックで自分で消せる。跡からもどせて、消したことは開き直しても残る", async ({
+  page,
+}) => {
+  await page.goto("/#/p/quadratic-min");
+  await fragment(page, "f4").click(); // 最小値
+  const a6 = candidate(page, "a6");
+  await expect(a6).toBeVisible();
+  const center = async () => {
+    const b = (await candidate(page, "a6").boundingBox())!;
+    return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)];
+  };
+  const before = await center();
+  // 1回のクリックでは消えない（ぷるっと揺れるだけ）
+  await a6.click();
+  await page.waitForTimeout(500);
+  await expect(a6).toBeVisible();
+  await a6.dblclick();
+  await expect(a6).toHaveCount(0);
+  const ghost = page.locator('[data-ghost="a6"]');
+  await expect(ghost).toHaveAttribute("data-self", "true");
+  // 跡をタップすると「もどす」が出て、もとの場所にもどる
+  await ghost.click();
+  await page.locator(".ghost-reason").getByRole("button", { name: "もどす" }).click();
+  await expect(a6).toBeVisible();
+  expect(await center()).toEqual(before);
+  // キーボードでも消せる（Delete キー）
+  const noExtreme = candidate(page, "L:f4:maxmin.no-extreme");
+  await noExtreme.focus();
+  await page.keyboard.press("Delete");
+  await expect(noExtreme).toHaveCount(0);
+  await expect(page.locator('[data-ghost="L:f4:maxmin.no-extreme"]')).toBeVisible();
+  // 開き直しても、自分で消したものは消えたまま
+  await page.reload();
+  await expect(page.locator('[data-ghost="L:f4:maxmin.no-extreme"]')).toBeVisible();
+  await expect(noExtreme).toHaveCount(0);
+  await expect(a6).toBeVisible();
+});
+
+test("スマホでは、シャボン玉をダブルタップすると消える", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.goto("/#/p/quadratic-min");
+  await fragment(page, "f4").tap();
+  const a6 = candidate(page, "a6");
+  await expect(a6).toBeVisible();
+  // 人がすばやく2回たたくのと同じように、間をあけずに2回タップする
+  const box = (await a6.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+  await expect(a6).toHaveCount(0);
+  await expect(page.locator('[data-ghost="a6"]')).toBeVisible();
+  await context.close();
+});
+
 test("辞書のことばは、着眼点として書いていなくても押せる。同じ連想は、どのことばから出ても1つだけ浮かぶ", async ({
   page,
 }) => {

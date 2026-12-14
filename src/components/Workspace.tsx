@@ -82,7 +82,7 @@ interface Props {
 export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const thoughts = useMemo(() => allThoughts(problem), [problem]);
   const [saved, setSaved] = useState<Saved>(() => loadState(problem));
-  const { board, found, rows } = saved;
+  const { board, found, rows, dismissed } = saved;
   const [checked, setChecked] = useState(false);
   const [fragment, setFragment] = useState<string | null>(null);
   /** 着眼点ごとに、はじめて押した所（同じことばが何か所にもあるとき、シャボン玉をそこに浮かべる） */
@@ -126,7 +126,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
         const rejection = rejectionOf(a, next);
         const wasFloating = shownAt(a, found) !== undefined && !rejectionOf(a, found);
         const appearsNow = shownAt(a, found) === undefined && triggersOf(a).includes(id);
-        return rejection && !board.includes(a.id) && (wasFloating || appearsNow)
+        return rejection && !board.includes(a.id) && !dismissed.includes(a.id) && (wasFloating || appearsNow)
           ? [{ association: a, rejection }]
           : [];
       });
@@ -141,6 +141,16 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
     }
     setFragment((f) => (f === id ? null : id));
   };
+
+  /** 学習者が、浮かんでいるシャボン玉を自分で消す（いらないと思った連想を、自分でしぼりこむ）。跡からもどせる。 */
+  const dismiss = (id: string) => {
+    const a = problem.associations.find((x) => x.id === id);
+    if (!a || dismissed.includes(id)) return;
+    setSaved((s) => ({ ...s, dismissed: [...s.dismissed, id] }));
+    setPopping((p) => [...p, { association: a }]);
+    window.setTimeout(() => setPopping((p) => p.filter((x) => x.association.id !== id)), 900);
+  };
+  const restore = (id: string) => setSaved((s) => ({ ...s, dismissed: s.dismissed.filter((x) => x !== id) }));
 
   /** まだ思考ボードにない連想なら、集める（型も「集めた」と記録する）。 */
   const withCollected = (current: string[], id: string): string[] => {
@@ -229,15 +239,17 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   };
 
   const step = showSolution ? problem.solution.find((s) => s.id === stepId) : undefined;
-  // 見つけた着眼点からの連想のうち、消えておらず、思考ボードにもないものが、シャボン玉で浮かぶ
+  // 見つけた着眼点からの連想のうち、消えておらず（自分で消したものも除く）、思考ボードにもないものが、シャボン玉で浮かぶ
   const bubbles = problem.associations.filter(
-    (a) => shownAt(a, found) !== undefined && !rejectionOf(a, found) && !board.includes(a.id),
+    (a) => shownAt(a, found) !== undefined && !rejectionOf(a, found) && !dismissed.includes(a.id) && !board.includes(a.id),
   );
   const poppingIds = new Set(popping.map((p) => p.association.id));
-  // はじけ終わった連想は、もとの場所にうすい跡を残す（タップすると理由が出る）
+  // はじけ終わった連想は、もとの場所にうすい跡を残す（タップすると理由が出る。自分で消したものは、もどせる）
   const ghosts: Popped[] = problem.associations.flatMap((a) => {
-    const rejection = shownAt(a, found) !== undefined ? rejectionOf(a, found) : undefined;
-    return rejection && !poppingIds.has(a.id) && !board.includes(a.id) ? [{ association: a, rejection }] : [];
+    if (shownAt(a, found) === undefined || poppingIds.has(a.id) || board.includes(a.id)) return [];
+    const rejection = rejectionOf(a, found);
+    if (rejection) return [{ association: a, rejection }];
+    return dismissed.includes(a.id) ? [{ association: a }] : [];
   });
 
   const cards = visibleCards(problem, board);
@@ -351,6 +363,8 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             ghosts={ghosts}
             active={fragment}
             known={isKnown}
+            onDismiss={dismiss}
+            onRestore={restore}
           >
             <ProblemText
               problem={problem}

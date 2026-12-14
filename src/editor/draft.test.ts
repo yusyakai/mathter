@@ -116,3 +116,32 @@ describe("直すことの一覧", () => {
     expect(issues(d).some((x) => x.message.includes("数式"))).toBe(true);
   });
 });
+
+describe("消える着眼点は付けなくてよい", () => {
+  const base = fromProblem(problems.find((p) => p.id === "quadratic-min")!);
+  // 模範解答で使う連想に、消える着眼点の行を付けかけた（まだ選んでいない）
+  const used = base.solution.flatMap((s) => s.fromThoughts).find((id) => base.associations.some((a) => a.id === id))!;
+  const started = {
+    ...base,
+    associations: base.associations.map((a) => (a.id === used ? { ...a, rejectedBy: [{ fragmentId: "", reason: "" }] } : a)),
+  };
+  it("選んでいない行があっても、試せなくならない", () => {
+    expect(issues(started).filter((x) => x.blocking)).toEqual([]);
+    expect(isPlayable(toProblem(started))).toBe(true);
+  });
+  it("選んでいない行は、問題データに入れない（消えない連想になる）", () => {
+    const a = toProblem(started).associations.find((x) => x.id === used)!;
+    expect(a.rejectedBy).toBeUndefined();
+  });
+  it("消える着眼点を選んだら、理由は入れる", () => {
+    const other = base.marks.find((m) => m.id !== started.associations.find((a) => a.id === used)!.fragmentId)!;
+    const chosen = {
+      ...started,
+      associations: started.associations.map((a) =>
+        a.id === used ? { ...a, rejectedBy: [{ fragmentId: other.id, reason: "" }] } : a,
+      ),
+    };
+    const messages = issues(chosen).filter((x) => x.blocking).map((x) => x.message);
+    expect(messages.some((m) => m.includes("消える理由を入れてください"))).toBe(true);
+  });
+});

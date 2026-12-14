@@ -56,6 +56,18 @@ export function emptyDraft(id: string): Draft {
   };
 }
 
+/**
+ * 消える着眼点は付けなくてよい。付けかけて選んでいないもの（空の行）は、問題データに入れない
+ * （正しい連想を足したときに、消える着眼点を選ばされないように）。
+ */
+function withChosenRejections(a: Association): Association {
+  if (!a.rejectedBy) return a;
+  const chosen = a.rejectedBy.filter((r) => r.fragmentId !== "");
+  if (chosen.length === a.rejectedBy.length) return a;
+  const { rejectedBy: _, ...rest } = a;
+  return chosen.length > 0 ? { ...rest, rejectedBy: chosen } : rest;
+}
+
 export function toProblem(d: Draft): Problem {
   const segments: Problem["segments"] = [];
   let at = 0;
@@ -71,7 +83,7 @@ export function toProblem(d: Draft): Problem {
     unit: d.unit,
     segments,
     fragments: d.marks.map((m, i) => ({ id: m.id, priority: i + 1, ...(m.term ? { term: m.term } : {}) })),
-    associations: d.associations,
+    associations: d.associations.map(withChosenRejections),
     combinations: d.combinations,
     skeleton: d.skeleton,
     solution: d.solution,
@@ -376,10 +388,12 @@ export function issues(d: Draft): Issue[] {
     for (const a of mine) {
       if (a.title.trim() === "") add("marks", `着眼点「${markText(m.id)}」に、一言が空の連想があります。`);
       for (const r of a.rejectedBy ?? []) {
+        // 選んでいない行は、消えない連想として扱う（付けなくてよい）
+        if (r.fragmentId === "") continue;
         if (!d.marks.some((x) => x.id === r.fragmentId) || r.fragmentId === a.fragmentId) {
           add("marks", `連想「${label(a.title)}」：消す着眼点を選んでください。`);
         } else if (r.reason.trim() === "") {
-          add("marks", `連想「${label(a.title)}」：消える理由を入れてください。`);
+          add("marks", `連想「${label(a.title)}」：消える理由を入れてください（消えないようにするなら「消える着眼点を外す」を押します）。`);
         }
         checkMath("marks", `連想「${label(a.title)}」の消える理由`, r.reason);
       }
@@ -453,7 +467,7 @@ export function issues(d: Draft): Issue[] {
     }
   });
 
-  const fading = new Set(d.associations.filter((a) => a.rejectedBy?.length).map((a) => a.id));
+  const fading = new Set(d.associations.filter((a) => a.rejectedBy?.some((r) => r.fragmentId !== "")).map((a) => a.id));
   const usesFading = [
     ...d.combinations.flatMap((c) => c.from),
     ...d.skeleton.flatMap((k) => k.thoughts),

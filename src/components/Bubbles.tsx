@@ -18,7 +18,8 @@ import { Rich } from "./Rich";
 
 export interface Popped {
   association: Association;
-  rejection: Rejection;
+  /** 作る人が決めたはじけ方（理由）。ないときは、学習者が自分で消したもの */
+  rejection?: Rejection;
 }
 
 interface StageProps {
@@ -36,6 +37,10 @@ interface StageProps {
   /** 着眼点ごとに、はじめて押した所（問題文の何番目の部分か）。同じことばが何か所にもあるとき、そこに浮かべる */
   where: Record<string, number>;
   known: (id: string) => boolean;
+  /** 学習者がシャボン玉をダブルクリック（ダブルタップ）して、自分で消す */
+  onDismiss: (id: string) => void;
+  /** 自分で消したシャボン玉を、跡からもどす */
+  onRestore: (id: string) => void;
   /** 問題文（ProblemText） */
   children: ReactNode;
 }
@@ -54,6 +59,8 @@ export function BubbleStage({
   active,
   where,
   known,
+  onDismiss,
+  onRestore,
   children,
 }: StageProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -193,6 +200,7 @@ export function BubbleStage({
             hue={thoughtHueClass(problem, a.id, found)}
             dim={active !== null && shownAt(a, found) !== active}
             known={known(a.id)}
+            onDismiss={() => onDismiss(a.id)}
           />
         );
       })}
@@ -218,15 +226,17 @@ export function BubbleStage({
         if (!b) return null;
         const p = b.box;
         const open = ghostOpen === a.id;
+        const name = byId.get(a.id)?.title.replace(/\$/g, "") ?? "";
         return (
           <span key={`ghost-${a.id}`}>
             <button
               type="button"
               data-ghost={a.id}
-              className={`bubble is-ghost is-${b.size} ${thoughtHueClass(problem, a.id, found)}`}
+              data-self={rejection ? undefined : "true"}
+              className={`bubble is-ghost is-${b.size} ${rejection ? "" : "is-self"} ${thoughtHueClass(problem, a.id, found)}`}
               style={boxStyle(p)}
               aria-expanded={open}
-              aria-label={`消えた連想：${byId.get(a.id)?.title.replace(/\$/g, "") ?? ""}`}
+              aria-label={rejection ? `消えた連想：${name}` : `自分で消した連想：${name}`}
               onClick={() => setGhostOpen(open ? null : a.id)}
             >
               <span className="bubble-text">
@@ -247,7 +257,16 @@ export function BubbleStage({
                 // 吹き出しをタップしても閉じる
                 onClick={() => setGhostOpen(null)}
               >
-                <Rich text={rejection.reason} />
+                {rejection ? (
+                  <Rich text={rejection.reason} />
+                ) : (
+                  <>
+                    自分で消しました。
+                    <button type="button" className="ghost-restore" onClick={() => onRestore(a.id)}>
+                      もどす
+                    </button>
+                  </>
+                )}
               </span>
             )}
           </span>
@@ -276,14 +295,20 @@ interface BubbleProps {
   hue: string;
   dim: boolean;
   known: boolean;
+  onDismiss: () => void;
 }
+
+/** 2回目のタップをダブルクリック（ダブルタップ）とみなす間（ミリ秒） */
+const DOUBLE_TAP = 400;
 
 /**
  * シャボン玉1つ。つかむと思考ボードや解答ボードへ運べる。
  * タップしても説明は出さない（説明は、思考ボードに置いた雲で見る）。ぷるっと揺れるだけ。
+ * ダブルクリック（スマホはダブルタップ）や Delete キーで、自分で消せる。
  */
-function Bubble({ association, box, size, index, hue, dim, known }: BubbleProps) {
+function Bubble({ association, box, size, index, hue, dim, known, onDismiss }: BubbleProps) {
   const [wiggle, setWiggle] = useState(false);
+  const lastTap = useRef(0);
   const data: DragData = { kind: "card", thoughtId: association.id };
   const { setNodeRef, listeners, attributes, isDragging } = useDraggable({
     id: `bubble:${association.id}`,
@@ -308,9 +333,26 @@ function Bubble({ association, box, size, index, hue, dim, known }: BubbleProps)
         known ? "is-known" : "",
         isDragging ? "is-dragging" : "",
       ].join(" ")}
+      title="ダブルクリックで消せます"
       {...attributes}
       {...listeners}
+      onKeyDown={(e) => {
+        if (e.key === "Delete" || e.key === "Backspace") {
+          e.preventDefault();
+          onDismiss();
+          return;
+        }
+        listeners?.onKeyDown?.(e);
+      }}
       onClick={() => {
+        // マウスのダブルクリックも、スマホのダブルタップも、2回のクリックとして届く
+        const now = Date.now();
+        if (now - lastTap.current < DOUBLE_TAP) {
+          lastTap.current = 0;
+          onDismiss();
+          return;
+        }
+        lastTap.current = now;
         setWiggle(true);
         window.setTimeout(() => setWiggle(false), 500);
       }}

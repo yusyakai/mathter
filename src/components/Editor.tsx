@@ -228,7 +228,7 @@ export function Editor({ problem }: { problem: Problem }) {
       <Step number={3} title="着眼点ごとの連想">
         <p className="guide">
           上から順に「見る順番」になります。着眼点が連想辞書のことば（「最小値」「2次関数」「並べる」など、問題文に書いてある言い方）にあたるときは、ことばを選ぶだけで、辞書の連想が自動で出ます（<a href="#/lexicon">連想辞書を見る</a>）。辞書の連想は、そのことばからの一般的な大きさで、大きい順に並びます。この問題で大きさを変えたいときは選んでください。辞書は、ほかの着眼点のことばがあるとほとんど使わない連想を「はじける提案」として出します。はじけるのは、「はじけさせる」を押したものだけです。辞書にない、この問題だけの連想は、ここに入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
-          思い浮かびやすいけれど実は使わない連想には、「消える着眼点」を付けます。生徒がその着眼点を見つけると、シャボン玉がはじけて理由が出ます（例：「最小値」→「微分」は、「2次関数」を見つけると消える）。
+          思い浮かびやすいけれど実は使わない連想には、「消える着眼点」を付けられます（付けなくてもかまいません。正しい連想には付けません）。生徒がその着眼点を見つけると、シャボン玉がはじけて理由が出ます（例：「最小値」→「微分」は、「2次関数」を見つけると消える）。生徒は、シャボン玉をダブルクリック（スマホはダブルタップ）して自分で消すこともできます。
         </p>
         {draft.marks.length === 0 && <p className="guide">まだ着眼点がありません。2 で作ってください。</p>}
         {draft.marks.map((m, i) => {
@@ -396,7 +396,7 @@ export function Editor({ problem }: { problem: Problem }) {
                                 value={r.fragmentId}
                                 onChange={(e) => setRejection({ fragmentId: e.target.value })}
                               >
-                                <option value="">選んでください</option>
+                                <option value="">選ばない（消えない）</option>
                                 {draft.marks
                                   .filter((x) => x.id !== m.id)
                                   .map((x) => (
@@ -412,12 +412,17 @@ export function Editor({ problem }: { problem: Problem }) {
                               placeholder="例：2次関数なら、微分しなくても平方完成で頂点が分かる。"
                               onChange={(reason) => setRejection({ reason })}
                             />
-                            <RowButtons
-                              onDelete={() => {
-                                const rest = (a.rejectedBy ?? []).filter((_, xi) => xi !== ri);
-                                set({ rejectedBy: rest.length > 0 ? rest : undefined });
-                              }}
-                            />
+                            <span className="row-buttons">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const rest = (a.rejectedBy ?? []).filter((_, xi) => xi !== ri);
+                                  set({ rejectedBy: rest.length > 0 ? rest : undefined });
+                                }}
+                              >
+                                消える着眼点を外す
+                              </button>
+                            </span>
                           </div>
                         );
                       })}
@@ -429,7 +434,7 @@ export function Editor({ problem }: { problem: Problem }) {
                             set({ rejectedBy: [...(a.rejectedBy ?? []), { fragmentId: "", reason: "" }] })
                           }
                         >
-                          ＋ 消える着眼点を付ける
+                          ＋ 消える着眼点を付ける（使わない連想のときだけ）
                         </button>
                       )}
                     </div>

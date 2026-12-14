@@ -25,7 +25,7 @@ beforeEach(() => {
 
 describe("学習の状態の保存", () => {
   it("何もなければ空から始まる", () => {
-    expect(loadState(p)).toEqual({ board: [], found: [], rows: [] });
+    expect(loadState(p)).toEqual({ board: [], found: [], rows: [], dismissed: [] });
   });
 
   it("保存したものを読み戻せる", () => {
@@ -33,9 +33,17 @@ describe("学習の状態の保存", () => {
       board: ["a1", "a4", "c1"],
       found: ["f1"],
       rows: [[{ id: "n1", text: "平方完成", thoughtId: "a1" }], [{ id: "n2", text: "最小値", fragmentId: "f4" }]],
+      dismissed: ["a2"],
     };
     saveState(p.id, saved);
     expect(loadState(p)).toEqual(saved);
+  });
+
+  it("自分で消したシャボン玉は、その問題の連想だけ読む（前の版の保存にはないので空）", () => {
+    localStorage.setItem(`mathter:state:v4:${p.id}`, JSON.stringify({ board: [], found: ["f1"], rows: [], dismissed: ["a2", "zz"] }));
+    expect(loadState(p).dismissed).toEqual(["a2"]);
+    localStorage.setItem(`mathter:state:v4:${p.id}`, JSON.stringify({ board: [], found: ["f1"], rows: [] }));
+    expect(loadState(p).dismissed).toEqual([]);
   });
 
   it("以前の形（枠に考えを1つずつ）で保存されたものは、段ごとのことばに直して読む", () => {
@@ -50,11 +58,11 @@ describe("学習の状態の保存", () => {
 
   it("壊れた保存データでも、読めるものだけ読む", () => {
     localStorage.setItem(`mathter:state:v4:${p.id}`, "{こわれている");
-    expect(loadState(p)).toEqual({ board: [], found: [], rows: [] });
+    expect(loadState(p)).toEqual({ board: [], found: [], rows: [], dismissed: [] });
     localStorage.setItem(
       `mathter:state:v4:${p.id}`,
       JSON.stringify({ board: ["a1", "zz"], found: ["f9"], rows: "x" }),
     );
-    expect(loadState(p)).toEqual({ board: ["a1"], found: [], rows: [] });
+    expect(loadState(p)).toEqual({ board: ["a1"], found: [], rows: [], dismissed: [] });
   });
 });

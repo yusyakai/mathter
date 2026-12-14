@@ -12,6 +12,8 @@ export interface Saved {
   found: string[];
   /** 解答ボードに並べたことば（上から順の段） */
   rows: Rows;
+  /** 学習者が自分で消したシャボン玉（連想の id）。いらないと思った連想を、自分でしぼりこむ */
+  dismissed: string[];
 }
 
 /** 連想の型ごとの記録。問題をまたいで持つ */
@@ -40,9 +42,10 @@ export function loadState(problem: Problem): Saved {
       board: sanitizeBoard(problem, strings(saved.board)),
       rows: sanitizeRows(problem, old ? rowsFromOldSlots(problem, saved.placed) : saved.rows),
       found: strings(saved.found).filter((f) => ids.includes(f)),
+      dismissed: strings(saved.dismissed).filter((id) => problem.associations.some((a) => a.id === id)),
     };
   } catch {
-    return { board: [], found: [], rows: [] };
+    return { board: [], found: [], rows: [], dismissed: [] };
   }
 }
 
