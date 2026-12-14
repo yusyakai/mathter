@@ -5,8 +5,10 @@ import { MAX_ASSOCIATIONS, sourcesOf, validateProblem } from "../thoughts";
 import { mathRanges } from "../words";
 import type {
   Association,
+  BubbleSize,
   Combination,
   GraphSpec,
+  LexSetting,
   Problem,
   SkeletonStep,
   SolutionStep,
@@ -35,6 +37,8 @@ export interface Draft {
   combinations: Combination[];
   skeleton: SkeletonStep[];
   solution: SolutionStep[];
+  /** 辞書から出る連想の、この問題での設定（大きさ・はじける着眼点） */
+  lexSettings: LexSetting[];
 }
 
 export function emptyDraft(id: string): Draft {
@@ -48,6 +52,7 @@ export function emptyDraft(id: string): Draft {
     combinations: [],
     skeleton: [],
     solution: [],
+    lexSettings: [],
   };
 }
 
@@ -70,6 +75,7 @@ export function toProblem(d: Draft): Problem {
     combinations: d.combinations,
     skeleton: d.skeleton,
     solution: d.solution,
+    ...(d.lexSettings.length > 0 ? { lexSettings: d.lexSettings } : {}),
   };
 }
 
@@ -103,6 +109,7 @@ export function fromProblem(p: Problem): Draft {
     combinations: p.combinations,
     skeleton: p.skeleton,
     solution: p.solution,
+    lexSettings: p.lexSettings ?? [],
   };
 }
 
@@ -172,11 +179,61 @@ export function removeMark(d: Draft, id: string): Draft {
       ...s,
       fromFragments: s.fromFragments.filter((f) => f !== id),
     })),
+    // 辞書の連想を、この着眼点ではじけさせる設定も外す（辞書のことばの所は w:ことばのid で書くので残る）
+    lexSettings: d.lexSettings.flatMap((s) => {
+      if (!s.rejectedBy?.some((r) => r.fragmentId === id)) return [s];
+      const rest = s.rejectedBy.filter((r) => r.fragmentId !== id);
+      if (rest.length > 0) return [{ ...s, rejectedBy: rest }];
+      return s.size ? [{ entry: s.entry, size: s.size }] : [];
+    }),
   };
   for (const a of d.associations.filter((x) => x.fragmentId === id)) {
     next = removeThought(next, a.id);
   }
   return next;
+}
+
+/** 辞書の連想の設定を1つ書きかえる（大きさもはじける着眼点もなくなった設定は消す）。 */
+function withSetting(d: Draft, entry: string, fn: (s: LexSetting) => LexSetting): Draft {
+  const at = d.lexSettings.findIndex((s) => s.entry === entry);
+  const next = fn(at >= 0 ? d.lexSettings[at] : { entry });
+  const clean: LexSetting = {
+    entry,
+    ...(next.size ? { size: next.size } : {}),
+    ...(next.rejectedBy?.length ? { rejectedBy: next.rejectedBy } : {}),
+  };
+  const empty = !clean.size && !clean.rejectedBy;
+  if (at < 0) return empty ? d : { ...d, lexSettings: [...d.lexSettings, clean] };
+  return {
+    ...d,
+    lexSettings: empty ? d.lexSettings.filter((_, i) => i !== at) : d.lexSettings.map((s, i) => (i === at ? clean : s)),
+  };
+}
+
+/** 辞書の連想の大きさを、この問題で決める（undefined なら、ことばからの一般的な大きさにもどす）。 */
+export function setLexSize(d: Draft, entry: string, size: BubbleSize | undefined): Draft {
+  return withSetting(d, entry, (s) => ({ ...s, size }));
+}
+
+/** 辞書の連想を、ある着眼点を見つけるとはじけるようにする（fragmentId は settingFragmentId で作った書き方）。 */
+export function addLexRejection(d: Draft, entry: string, fragmentId: string, reason: string): Draft {
+  return withSetting(d, entry, (s) => ({
+    ...s,
+    rejectedBy: [...(s.rejectedBy ?? []).filter((r) => r.fragmentId !== fragmentId), { fragmentId, reason }],
+  }));
+}
+
+/** はじける理由を書きかえる。 */
+export function editLexReason(d: Draft, entry: string, fragmentId: string, reason: string): Draft {
+  return withSetting(d, entry, (s) => ({
+    ...s,
+    rejectedBy: (s.rejectedBy ?? []).map((r) => (r.fragmentId === fragmentId ? { ...r, reason } : r)),
+  }));
+}
+
+/** はじけないようにもどす。 */
+export function removeLexRejection(d: Draft, entry: string, fragmentId: string): Draft {
+  return withSetting(d, entry, (s) => ({ ...s, rejectedBy: (s.rejectedBy ?? []).filter((r) => r.fragmentId !== fragmentId) }));
 }
 
 /**

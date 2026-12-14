@@ -25,6 +25,7 @@ function withDerivativeExamples(n: number): LexiconData {
 }
 
 const rejectors = (o: EntryOutcome | undefined) => (o?.kind === "shown" ? o.rejectedBy.map((r) => r.fragmentId) : []);
+const proposals = (o: EntryOutcome | undefined) => (o?.kind === "shown" ? o.suggested.map((r) => r.fragmentId) : []);
 
 describe("辞書のファイル", () => {
   it("src/data/lexicon.json は、画面から書き出したファイルと同じ形（1つ1行）になっている", () => {
@@ -67,7 +68,7 @@ describe("問題での出方", () => {
     expect(outcomeText(venn.outcome, problem, set.fragmentId)).toMatch(/^「.+」の連想と同じなので、まとめて出す/);
   });
 
-  it("問題文の例を足すと、変わった問題と、前の出方が分かる", () => {
+  it("問題文の例を足すと、変わった問題と、前の出方が分かる（はじける提案は変わるが、問題に書いたはじける設定は変わらない）", () => {
     const changed = withDerivativeExamples(4);
     expect(validateLexicon(changed)).toEqual([]);
     const ids = affectedProblems(problems, builtinLexicon, changed).map((p) => p.id);
@@ -75,9 +76,11 @@ describe("問題での出方", () => {
     expect(ids).not.toContain("trig-cosine-area");
     const use = termUses([byId("quadratic-min")], "t-maxmin", changed, builtinLexicon)[0];
     const diff = use.results.find((r) => r.entryId === "maxmin.derivative")!;
-    // 2次関数でも微分を使う例が増えたので、「2次関数」を見つけてもはじけなくなる
-    expect(rejectors(diff.before)).toContain("f1");
-    expect(rejectors(diff.outcome)).not.toContain("f1");
+    // 2次関数でも微分を使う例が増えたので、「2次関数」があっても、はじける提案にしなくなる
+    expect(proposals(diff.before)).toContain("f1");
+    expect(proposals(diff.outcome)).not.toContain("f1");
+    // 問題に書いたはじける設定は、辞書を変えても変わらない（提案が変わったので、作る人が見直す）
+    expect(rejectors(diff.outcome)).toContain("f1");
   });
 
   it("連想の言い方を直すと、その連想が出る問題だけが変わる", () => {

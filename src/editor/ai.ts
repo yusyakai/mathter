@@ -302,6 +302,8 @@ export function fromAiDraft(
           fromThoughts: refs(s.thoughts),
         };
       }),
+      // 辞書の連想の大きさ・はじける設定は、作る人が画面で辞書の提案を見て決める
+      lexSettings: [],
     },
   };
 }

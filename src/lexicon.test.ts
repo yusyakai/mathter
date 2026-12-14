@@ -6,6 +6,7 @@ import { problems } from "./data/problems";
 import { displayLength, TITLE_GUIDE } from "./editor/draft";
 import {
   chance,
+  checkLexSettings,
   corpusOf,
   entriesOf,
   entryDetail,
@@ -16,16 +17,17 @@ import {
   isWordSpot,
   lexId,
   likelySize,
-  maxSize,
   planProblem,
   PRIOR,
+  resolveFragment,
+  settingFragmentId,
   spotProblem,
   suggestTerm,
   termProfile,
   validateLexicon,
   wordSpans,
 } from "./lexicon";
-import { rejectionOf, shownAt, triggersOf, validateProblem } from "./thoughts";
+import { isLexId, rejectionOf, shownAt, triggersOf, validateProblem } from "./thoughts";
 import type { Association, LexiconData, Problem } from "./types";
 
 const byId = (id: string) => problems.find((p) => p.id === id)!;
@@ -158,55 +160,103 @@ describe("近さは、問題文の例から数える", () => {
     expect(chance("t-choose", "m-perm", more).n).toBe(chance("t-choose", "m-perm", lex).n + 2);
   });
 
-  it("大きさは起こりやすさで決まり、場所はいちばん大きくなるときの分をとる", () => {
-    expect(likelySize({ base: logit(0.6) }, [])).toBe("large");
-    expect(likelySize({ base: logit(0.3) }, [])).toBe("medium");
-    expect(likelySize({ base: logit(0.1) }, [])).toBe("small");
-    expect(likelySize(undefined, [])).toBe("medium");
-    const likely = { base: logit(0.3), by: { f2: 2, f3: -2 } };
-    expect(likelySize(likely, ["f2"])).toBe("large");
-    expect(likelySize(likely, ["f3"])).toBe("small");
-    expect(maxSize(likely)).toBe("large");
+  it("大きさは起こりやすさで決まり、作る人がその問題で決めた大きさがあれば、それ", () => {
+    expect(likelySize({ base: logit(0.6) })).toBe("large");
+    expect(likelySize({ base: logit(0.3) })).toBe("medium");
+    expect(likelySize({ base: logit(0.1) })).toBe("small");
+    expect(likelySize(undefined)).toBe("medium");
+    expect(likelySize({ base: logit(0.1), size: "large" })).toBe("large");
   });
 
-  it("「選ぶ」は組合せが大きく、順列は小さめ。「委員長」もあると順列が大きくなり、どちらもはじけない", () => {
-    const p = expandProblem(trial([["選ぶ", "t-choose"], ["委員長", "t-role"]]), lex);
+  it("大きさは、ことばからの一般的な大きさ（「委員長」があっても、「選ぶ」の順列は大きくならない）。提案もない", () => {
+    const alone = expandProblem(trial([["選ぶ", "t-choose"]]), lex);
+    const raw = trial([["選ぶ", "t-choose"], ["委員長", "t-role"]]);
+    const p = expandProblem(raw, lex);
     const comb = find(p, lexId("f1", "choose.comb"));
     const perm = find(p, lexId("f1", "choose.perm"));
-    expect(likelySize(comb.likely, ["f1"])).toBe("large");
-    expect(likelySize(perm.likely, ["f1"])).toBe("medium");
-    expect(likelySize(perm.likely, ["f1", "f2"])).toBe("large");
-    expect(likelySize(comb.likely, ["f1", "f2"])).not.toBe("large");
-    expect(comb.rejectedBy).toBeUndefined();
-    expect(perm.rejectedBy).toBeUndefined();
+    expect(likelySize(comb.likely)).toBe("large");
+    expect(likelySize(perm.likely)).toBe("medium");
+    expect(perm.likely).toEqual(find(alone, lexId("f1", "choose.perm")).likely);
+    for (const r of planProblem(raw, lex)[0].results) {
+      if (r.outcome.kind === "shown" && ["choose.comb", "choose.perm"].includes(r.entry.id)) {
+        expect(r.outcome.suggested, r.entry.id).toEqual([]);
+      }
+    }
   });
 
-  it("「並べる」があると、「何通り」からの組合せははじける（理由は、数えた例から作る）", () => {
-    const p = expandProblem(trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]), lex);
-    const comb = find(p, lexId("f2", "ways.comb"));
-    const reason = rejectionOf(comb, ["f2", "f1"])?.reason ?? "";
+  it("作る人は、その問題での大きさを決められる", () => {
+    const raw = { ...trial([["選ぶ", "t-choose"], ["委員長", "t-role"]]), lexSettings: [{ entry: "choose.perm", size: "large" as const }] };
+    expect(likelySize(find(expandProblem(raw, lex), lexId("f1", "choose.perm")).likely)).toBe("large");
+  });
+
+  it("「並べる」があると、「何通り」からの組合せは、はじける提案になる（理由は、数えた例から作る）。問題に書いたときだけ、はじける", () => {
+    const raw = trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]);
+    const result = planProblem(raw, lex)
+      .find((f) => f.fragmentId === "f2")!
+      .results.find((r) => r.entry.id === "ways.comb")!;
+    if (result.outcome.kind !== "shown") throw new Error("組合せが出ない");
+    const reason = result.outcome.suggested.find((x) => x.fragmentId === "f1")?.reason ?? "";
     expect(reason).toContain("「並べる」があると");
     expect(reason).toMatch(/\d+問/);
     expect(reason).toContain("「組合せ");
+    expect(result.outcome.rejectedBy).toEqual([]);
+    expect(find(expandProblem(raw, lex), lexId("f2", "ways.comb")).rejectedBy).toBeUndefined();
+    // 作る人が確かめて書くと、はじける
+    const set = { ...raw, lexSettings: [{ entry: "ways.comb", rejectedBy: [{ fragmentId: "w:t-arrange", reason: "並べるので順列" }] }] };
+    const comb = find(expandProblem(set, lex), lexId("f2", "ways.comb"));
+    expect(rejectionOf(comb, ["f2"])).toBeUndefined();
+    expect(rejectionOf(comb, ["f2", "f1"])?.reason).toBe("並べるので順列");
   });
 
-  it("2次関数の最小値の問題では、「微分」は小さく出て、「2次関数」を見つけるとはじける", () => {
+  it("辞書だけでは、はじけない（内蔵の問題も、設定を外すと、はじける連想がなくなる）", () => {
+    for (const p of problems) {
+      const bare = { ...p, lexSettings: undefined };
+      for (const a of expandProblem(bare, lex).associations) {
+        if (isLexId(a.id)) expect(a.rejectedBy, `${p.id} ${a.id}`).toBeUndefined();
+      }
+    }
+  });
+
+  it("2次関数の最小値の問題では、「微分」は小さく出て、問題に書いたとおり「2次関数」を見つけるとはじける", () => {
     const p = expandProblem(byId("quadratic-min"), lex);
     const diff = find(p, lexId("f4", "maxmin.derivative"));
-    expect(likelySize(diff.likely, ["f4"])).toBe("small");
+    expect(likelySize(diff.likely)).toBe("small");
     expect(rejectionOf(diff, ["f4"])).toBeUndefined();
     expect(rejectionOf(diff, ["f4", "f1"])?.reason).toContain("平方完成");
     // 閉じた区間（定義域）を見つけると、「最大値・最小値がないこともある」もはじける
     expect(rejectionOf(find(p, lexId("f4", "maxmin.no-extreme")), ["f4", "f3"])).toBeDefined();
   });
+});
 
-  it("ほかの着眼点で大きくなる連想は、ある着眼点で小さくなってもはじけない", () => {
-    for (const p of problems) {
-      for (const a of expandProblem(p, lex).associations) {
-        if (!a.rejectedBy || !a.likely) continue;
-        expect(likelySize(a.likely, p.fragments.map((f) => f.id)), `${p.id} ${a.id}`).toBe("small");
-      }
-    }
+describe("はじける設定は、作る人が確かめて問題に書く", () => {
+  it("辞書のことばの所は「w:ことばのid」と書き、作る人がそのことばの着眼点を書いていれば、それにあたる", () => {
+    const auto = spotProblem({ ...trial([["何通り", "t-ways"]]), segments: [{ text: "並べる", }, { text: "何通り", fragmentId: "f1" }] }, lex);
+    expect(resolveFragment(auto, "w:t-arrange")).toBe("w:t-arrange");
+    const marked = spotProblem(trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]), lex);
+    expect(resolveFragment(marked, "w:t-arrange")).toBe("f1");
+    expect(resolveFragment(marked, "w:t-choose")).toBeUndefined();
+    expect(settingFragmentId(marked, "f1")).toBe("w:t-arrange");
+    // 同じことばの着眼点が2つあるときは、どちらか分かるように着眼点の id のまま
+    const twice = spotProblem(trial([["並べる", "t-arrange"], ["並べる", "t-arrange"]]), lex);
+    expect(settingFragmentId(twice, "f2")).toBe("f2");
+  });
+
+  it.each(problems)("$id のはじける設定は、使う解き方をはじけさせていない（直すことがない）", (p) => {
+    expect(checkLexSettings(p, lex)).toEqual([]);
+  });
+
+  it("使う解き方をはじけさせたり、理由がなかったりすると、検査で止まる", () => {
+    const p = byId("quadratic-min");
+    const used = lex.examples.find((x) => x.problem === p.id)!.methods;
+    // この問題で出て、使う解き方の連想（「軸の位置で場合分け」など）を、ほかの着眼点ではじけさせる
+    const plan = planProblem(p, lex);
+    const at = plan.find((f) => f.results.some((r) => r.outcome.kind === "shown" && used.includes(r.entry.method)))!;
+    const entry = at.results.find((r) => r.outcome.kind === "shown" && used.includes(r.entry.method))!.entry;
+    const other = plan.find((f) => f.fragmentId !== at.fragmentId)!.fragmentId;
+    const bad = { ...p, lexSettings: [...(p.lexSettings ?? []), { entry: entry.id, rejectedBy: [{ fragmentId: other, reason: "" }] }] };
+    const issues = checkLexSettings(bad, lex);
+    expect(issues.filter((x) => x.blocking).map((x) => x.message).join("")).toContain("使う解き方");
+    expect(issues.some((x) => x.message.includes("理由"))).toBe(true);
   });
 });
 
@@ -264,7 +314,7 @@ describe("辞書から、問題の連想を足す", () => {
     expect(area.associations.some((a) => a.title.startsWith("微分（"))).toBe(false);
   });
 
-  it("手で書いた連想も、着眼点のことばに同じ型の解き方があれば、大きさが変わる", () => {
+  it("手で書いた連想も、着眼点のことばに同じ型の解き方があれば、その一般的な大きさで出る", () => {
     const p = expandProblem(byId("counting-at-least"), lex);
     expect(find(p, "x1").likely).toBeDefined();
   });

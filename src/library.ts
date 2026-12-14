@@ -3,7 +3,7 @@ import { patterns as builtinPatterns } from "./data/patterns";
 import { problems as builtin } from "./data/problems";
 import { isPlayable } from "./editor/draft";
 import { expandProblem } from "./lexicon";
-import type { Pattern, Problem } from "./types";
+import type { LexSetting, Pattern, Problem } from "./types";
 
 const KEY = "mathter:custom:v1";
 const PATTERN_KEY = "mathter:patterns:custom:v1";
@@ -28,7 +28,25 @@ export function normalizeProblem(value: unknown): Problem | null {
     combinations: list(v.combinations),
     skeleton: list(v.skeleton),
     solution: list(v.solution),
+    ...(Array.isArray(v.lexSettings) ? { lexSettings: lexSettingsOf(v.lexSettings) } : {}),
   } as Problem;
+}
+
+/** 読み込んだ、辞書の連想の設定をそろえる（形のちがうものは捨てる）。 */
+function lexSettingsOf(list: unknown[]): LexSetting[] {
+  const sizes = ["small", "medium", "large"];
+  return list.flatMap((x) => {
+    if (typeof x !== "object" || x === null) return [];
+    const v = x as Record<string, unknown>;
+    if (typeof v.entry !== "string") return [];
+    const size = typeof v.size === "string" && sizes.includes(v.size) ? (v.size as LexSetting["size"]) : undefined;
+    const rejectedBy = (Array.isArray(v.rejectedBy) ? v.rejectedBy : []).flatMap((r) => {
+      const o = (typeof r === "object" && r !== null ? r : {}) as Record<string, unknown>;
+      return typeof o.fragmentId === "string" && typeof o.reason === "string" ? [{ fragmentId: o.fragmentId, reason: o.reason }] : [];
+    });
+    if (!size && rejectedBy.length === 0) return [];
+    return [{ entry: v.entry, ...(size ? { size } : {}), ...(rejectedBy.length > 0 ? { rejectedBy } : {}) }];
+  });
 }
 
 function read(): Problem[] {

@@ -204,5 +204,25 @@ export const intPart: Problem = {
         "c3"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "root.square-compare",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-value",
+          "reason": "「式の値」があると、「分母の有理化」などを使う（「根号（$\\sqrt{\\ }$）」と「式の値」がある3問のうち1問）。「2乗して比べる」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "root.nested-root",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-value",
+          "reason": "「式の値」があると、「分母の有理化」などを使う（「根号（$\\sqrt{\\ }$）」と「式の値」がある3問のうち1問）。「2重根号を外す」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

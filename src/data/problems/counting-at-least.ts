@@ -169,5 +169,56 @@ export const countAtLeast: Problem = {
         "c2"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "atleast.incl",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-ways",
+          "reason": "「何通り」があると、「余事象（〜でない方を引く）」を使うことが多い（「少なくとも」と「何通り」がある4問のうち4問）。「重なりを1回引く」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "choose.repperm",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-ways",
+          "reason": "「何通り」があると、「組合せ ${}_n\\mathrm{C}_r$」を使うことが多い（「選ぶ」と「何通り」がある14問のうち9問）。「重複順列 $n^r$」を使ったのは1問だけ。"
+        }
+      ]
+    },
+    {
+      "entry": "choose.restrict",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-ways",
+          "reason": "「何通り」があると、「組合せ ${}_n\\mathrm{C}_r$」を使うことが多い（「選ぶ」と「何通り」がある14問のうち9問）。「条件のある所から決める」を使ったのは1問だけ。"
+        }
+      ]
+    },
+    {
+      "entry": "ways.product",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-atleast",
+          "reason": "「少なくとも」があると、「余事象（〜でない方を引く）」を使うことが多い（「何通り」と「少なくとも」がある4問のうち4問）。「積の法則（順に決めて掛ける）」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "ways.list",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-atleast",
+          "reason": "「少なくとも」があると、「余事象（〜でない方を引く）」を使うことが多い（「何通り」と「少なくとも」がある4問のうち4問）。「書き出す（表・樹形図）」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-choose",
+          "reason": "「選ぶ」があると、「組合せ ${}_n\\mathrm{C}_r$」を使うことが多い（「何通り」と「選ぶ」がある14問のうち9問）。「書き出す（表・樹形図）」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

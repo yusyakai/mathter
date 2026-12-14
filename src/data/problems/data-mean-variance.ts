@@ -170,5 +170,25 @@ export const meanVariance: Problem = {
         "c2"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "mean.assumed-mean",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-var",
+          "reason": "「分散」があると、「合計÷個数」などを使う（「平均値」と「分散」がある7問のうち3問）。「基準からの差で計算」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "mean.robust",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-var",
+          "reason": "「分散」があると、「合計÷個数」などを使う（「平均値」と「分散」がある7問のうち3問）。「外れ値に引っぱられるか」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

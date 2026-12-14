@@ -9,7 +9,7 @@ import {
 } from "react";
 import { bubbleSize, fillLineHeight, groupLines, placeBubbles, stageHeight, type Placed, type Rect } from "../bubbleLayout";
 import { displayLength } from "../editor/draft";
-import { likelySize, maxSize, type BubbleSize } from "../lexicon";
+import { likelySize, type BubbleSize } from "../lexicon";
 import { shownAt } from "../thoughts";
 import type { Association, Problem, Rejection } from "../types";
 import type { DragData } from "./dnd";
@@ -120,11 +120,11 @@ export function BubbleStage({
     const key = `${Math.round(s.width)}:${Math.round(text.w)}x${Math.round(text.h)}`;
     if (fixed.current.key !== key) fixed.current = { key, pos: {} };
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-    // 場所は、いちばん大きくなったときの大きさでとっておく（あとで大きくなっても重ならないように）
+    // 大きさは問題の中で変わらないので、その大きさで場所をとる
     const items = problem.associations.flatMap((a) => {
       const at = shownAt(a, found);
       return ids.includes(a.id) && at && anchors[at]
-        ? [{ id: a.id, anchor: anchors[at], ...sizedBox(a, maxSize(a.likely), rem) }]
+        ? [{ id: a.id, anchor: anchors[at], ...sizedBox(a, likelySize(a.likely), rem) }]
         : [];
     });
     const pos = placeBubbles(s.width, lines, items, fixed.current.pos);
@@ -137,11 +137,11 @@ export function BubbleStage({
 
   const pos = layout?.pos ?? {};
   const height = layout ? stageHeight(layout.lines, Object.values(pos)) : undefined;
-  /** いまの大きさの箱（とっておいた場所の真ん中に置く） */
+  /** シャボン玉の箱（とっておいた場所の真ん中に置く） */
   const boxOf = (a: Association): { box: Placed; size: BubbleSize } | null => {
     const p = pos[a.id];
     if (!p || !layout) return null;
-    const size = likelySize(a.likely, found);
+    const size = likelySize(a.likely);
     const { w, h } = sizedBox(a, size, layout.rem);
     return { box: { x: p.x + (p.w - w) / 2, y: p.y + (p.h - h) / 2, w, h }, size };
   };

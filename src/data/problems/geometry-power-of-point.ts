@@ -153,5 +153,82 @@ export const powerOfPoint: Problem = {
         "c1"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "cross.discriminant",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「方べきの定理」を使うことが多い（「交わる」と「長さ」がある3問のうち3問）。「判別式 $D$」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "cross.simultaneous",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「方べきの定理」を使うことが多い（「交わる」と「長さ」がある3問のうち3問）。「連立して解く」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "cross.ceva",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「方べきの定理」を使うことが多い（「交わる」と「長さ」がある3問のうち3問）。「チェバの定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.coslaw",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-cross",
+          "reason": "「交わる」があると、「方べきの定理」を使うことが多い（「長さ」と「交わる」がある3問のうち3問）。「余弦定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-chord",
+          "reason": "「弦」があると、「三平方の定理」を使うことが多い（「長さ」と「弦」がある3問のうち2問）。「余弦定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.bisector-ratio",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-cross",
+          "reason": "「交わる」があると、「方べきの定理」を使うことが多い（「長さ」と「交わる」がある3問のうち3問）。「辺の比に分ける」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-chord",
+          "reason": "「弦」があると、「三平方の定理」を使うことが多い（「長さ」と「弦」がある3問のうち2問）。「辺の比に分ける」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.sinlaw",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-cross",
+          "reason": "「交わる」があると、「方べきの定理」を使うことが多い（「長さ」と「交わる」がある3問のうち3問）。「正弦定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-chord",
+          "reason": "「弦」があると、「三平方の定理」を使うことが多い（「長さ」と「弦」がある3問のうち2問）。「正弦定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "chord.inscribed-angle",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「中心からの垂線は弦を2等分」を使うことが多い（「弦」と「長さ」がある3問のうち2問）。「円周角の定理」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

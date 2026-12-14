@@ -181,5 +181,64 @@ export const cosineArea: Problem = {
         "c2"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "angle.sinlaw",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「余弦定理」を使うことが多い（「角（$\\angle A$ など）」と「長さ」がある7問のうち4問）。「正弦定理」を使ったのは1問だけ。"
+        }
+      ]
+    },
+    {
+      "entry": "length.pythag",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-angle",
+          "reason": "「角（$\\angle A$ など）」があると、「余弦定理」を使うことが多い（「長さ」と「角（$\\angle A$ など）」がある7問のうち4問）。「三平方の定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-area",
+          "reason": "「面積」があると、「余弦定理」などを使う（「長さ」と「面積」がある6問のうち1問）。「三平方の定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.power",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-angle",
+          "reason": "「角（$\\angle A$ など）」があると、「余弦定理」を使うことが多い（「長さ」と「角（$\\angle A$ など）」がある7問のうち4問）。「方べきの定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-area",
+          "reason": "「面積」があると、「余弦定理」などを使う（「長さ」と「面積」がある6問のうち1問）。「方べきの定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.similar",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-angle",
+          "reason": "「角（$\\angle A$ など）」があると、「余弦定理」を使うことが多い（「長さ」と「角（$\\angle A$ など）」がある7問のうち4問）。「相似な三角形を見つける」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-area",
+          "reason": "「面積」があると、「余弦定理」などを使う（「長さ」と「面積」がある6問のうち1問）。「相似な三角形を見つける」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "area.area-ratio",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「1つの文字で表す」を使うことが多い（「面積」と「長さ」がある6問のうち3問）。「面積比（底辺の比・相似比の2乗）」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

@@ -3,6 +3,7 @@ import { activeLexicon } from "./lexiconStore";
 import { isLexId, lexId } from "./thoughts";
 import type {
   Association,
+  BubbleSize,
   Fragment,
   LexEntry,
   LexiconData,
@@ -19,9 +20,11 @@ import { mathRanges } from "./words";
  * 連想辞書を使うロジック。どの関数も、最後の引数で辞書を選べる（省くと、いま使う辞書）。
  * いま使う辞書は、ふだんはアプリに入っているもの。開発用の機能で辞書を直している端末では、直したもの。
  *
- * 近さは手で決めず、問題文の例（examples）から数える。
- * - ことば e から解き方 m が思い浮かぶ起こりやすさ ＝ e が出てくる例のうち、m を使った割合
- * - ほかのことば v を見つけたときの変化 ＝ e と v が両方出てくる例のうち、m を使った割合とのちがい
+ * 辞書は、問題を作る人の手間を減らすためのもの。近さは手で決めず、問題文の例（examples）から数える。
+ * - ことば e から解き方 m が思い浮かぶ起こりやすさ ＝ e が出てくる例のうち、m を使った割合。
+ *   シャボン玉の一般的な大きさになる（問題のほかのことばでは変えない。その問題で変えたいときは作る人が決める）
+ * - ほかのことば v があるとほとんど使わない ＝ e と v が両方出てくる例のうち、m を使った割合が小さい。
+ *   はじける候補として作る人に提案する（はじけるのは、作る人が確かめて問題に書いたものだけ）
  * 例が少ないうちは、ふつうの値（PRIOR）やことばだけの値に寄せる。例を足すたびに計算し直す。
  * 生成AIが、たくさんの文章でことばが一緒に出てくる様子から、ことばどうしの近さを作るのと同じ考え方。
  */
@@ -30,7 +33,7 @@ import { mathRanges } from "./words";
 export const PRIOR = 0.3;
 /** 例が少ないとき、どれだけふつうの値に寄せるか（例 何問ぶんとして足すか）。 */
 const WEIGHT = 2;
-/** はじける：ほかのことばを見つけると、起こりやすさがこれ以下になり、 */
+/** はじける提案：ほかのことばも一緒の例では、起こりやすさがこれ以下になり、 */
 export const POP_P = 0.15;
 /** それが、少なくともこの数の例から言えるとき。 */
 export const POP_MIN = 3;
@@ -364,32 +367,26 @@ export function chanceWith(
 /** 起こりやすさの変化（対数オッズの差）。正なら大きくなり、負なら小さくなる。 */
 export const shift = (from: number, to: number) => round(logit(to) - logit(from));
 
-export type BubbleSize = "small" | "medium" | "large";
+export type { BubbleSize };
 
-function sizeOfP(p: number): BubbleSize {
+export function sizeOfP(p: number): BubbleSize {
   return p >= LARGE_P ? "large" : p <= SMALL_P ? "small" : "medium";
 }
 
-/** いまのシャボン玉の大きさ（見つけた着眼点の分を足す）。起こりやすさがなければ、ふつう。 */
-export function likelySize(likely: Likely | undefined, found: string[]): BubbleSize {
+/** シャボン玉の大きさ（作る人がその問題で決めた大きさ、なければ一般的な大きさ）。起こりやすさがなければ、ふつう。 */
+export function likelySize(likely: Likely | undefined): BubbleSize {
   if (!likely) return "medium";
-  let z = likely.base;
-  for (const [f, w] of Object.entries(likely.by ?? {})) if (found.includes(f)) z += w;
-  return sizeOfP(sigmoid(z));
-}
-
-/** いちばん大きくなりうる大きさ（大きくなる着眼点をすべて見つけたとき）。置き場所はこの大きさでとる。 */
-export function maxSize(likely: Likely | undefined): BubbleSize {
-  if (!likely) return "medium";
-  let z = likely.base;
-  for (const w of Object.values(likely.by ?? {})) if (w > 0) z += w;
-  return sizeOfP(sigmoid(z));
+  return likely.size ?? sizeOfP(sigmoid(likely.base));
 }
 
 /** 辞書の連想が、ある問題の着眼点でどうなるか。 */
 export type EntryOutcome =
-  /** シャボン玉で出る。likely で大きさが決まり、rejectedBy の着眼点を見つけるとはじける */
-  | { kind: "shown"; likely: Likely; rejectedBy: Rejection[] }
+  /**
+   * シャボン玉で出る。likely で大きさが決まる。
+   * rejectedBy は、作る人がこの問題で確かめて書いた、はじける着眼点（これだけがはじける）。
+   * suggested は、辞書が例から数えた、はじける候補（作る人に見せる提案。これだけでは、はじけない）
+   */
+  | { kind: "shown"; likely: Likely; rejectedBy: Rejection[]; suggested: Rejection[] }
   /**
    * 問題に手で書いた連想や、先に出した連想と同じ（同じ言い方・同じ型）なので、別には出さない。
    * as はその連想の id。辞書の連想どうしなら、このことばを押してもその連想が出る（先に押した方に浮かぶ）
@@ -435,36 +432,65 @@ function popReason(term: Term, other: Term, title: string, s: Stat, best: { titl
   return s.k === 0 ? `${pair}では、${mine}` : `${pair}のうち、${mine}`;
 }
 
-/** ある着眼点のことばから出る解き方の、起こりやすさと、ほかの着眼点を見つけたときの変化。 */
+/**
+ * ある着眼点のことばから出る解き方の、起こりやすさ（ことばだけで数える）と、はじける提案のもと。
+ * all は、ほかの着眼点のことばもすべてあるときの起こりやすさ。low は、一緒の例ではほとんど使わない着眼点。
+ */
 function likelyOf(
   problem: Problem,
   f: Termed,
   method: string,
   others: Termed[],
   lex: LexiconData,
-): { stat: Stat; likely: Likely; low: { g: Termed; s: Stat }[] } {
+): { stat: Stat; base: number; all: number; low: { g: Termed; s: Stat }[] } {
   const stat = chance(f.term.id, method, lex, problem.id);
-  const by: Record<string, number> = {};
+  const base = round(logit(stat.p));
+  let z = base;
   const low: { g: Termed; s: Stat }[] = [];
   for (const g of others) {
     const s = chanceWith(f.term.id, g.term.id, method, stat.p, lex, problem.id);
     const w = shift(stat.p, s.p);
-    if (w !== 0) by[g.id] = w;
+    z += w;
     if (s.n >= POP_MIN && s.p <= POP_P && w < 0) low.push({ g, s });
   }
-  return { stat, likely: { base: round(logit(stat.p)), ...(Object.keys(by).length > 0 ? { by } : {}) }, low };
+  return { stat, base, all: sigmoid(z), low };
+}
+
+/**
+ * 設定に書いた着眼点を、問題の着眼点の id にする（問題は spotProblem したもの）。
+ * 辞書のことばの着眼点（`w:ことばのid`）は、作る人がそのことばの着眼点を書いていれば、それにあたる。
+ */
+export function resolveFragment(problem: Problem, id: string): string | undefined {
+  if (problem.fragments.some((f) => f.id === id)) return id;
+  if (!isWordSpot(id)) return undefined;
+  const term = id.slice(wordSpotId("").length);
+  return problem.fragments.find((f) => f.term === term)?.id;
+}
+
+/**
+ * はじける着眼点を設定に書くときの id。辞書のことばの着眼点は `w:ことばのid` にする
+ * （作る人がそのことばの着眼点を書いたり消したりしても、同じ所をさす）。
+ * 同じことばの着眼点を作る人が2つ以上書いているときは、どれか分かるように、その着眼点の id のまま。
+ */
+export function settingFragmentId(problem: Problem, fragmentId: string): string {
+  const term = problem.fragments.find((f) => f.id === fragmentId)?.term;
+  if (!term || problem.fragments.filter((f) => f.term === term).length > 1) return fragmentId;
+  return wordSpotId(term);
 }
 
 /**
  * 辞書のことばにひも付いた着眼点ごとに、辞書の連想の出方を決める。
- * - 連想はすべて出す。起こりやすさで大きさを変える（例で使われることが少ないものほど小さい）
- * - ほかの着眼点を見つけると、大きさが変わる。そのことばがあるとほとんど使わない連想は、はじける（rejectedBy）
+ * - 連想はすべて出す。大きさは、ことばからの一般的な起こりやすさ（例で使われることが少ないものほど小さい）。
+ *   作る人がその問題で大きさを決めていれば、それ（lexSettings）
+ * - はじけるのは、作る人がその問題で確かめて書いた着眼点だけ（lexSettings の rejectedBy）。
+ *   ほかの着眼点のことばがあるとほとんど使わない連想は、はじける候補として提案する（suggested）
  * - 問題に手で書いた連想や、先の着眼点で出した連想と同じもの（同じ言い方・同じ型）は出さない
  * 数えるときは、その問題自身の例は除く。
  */
 export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): FragmentPlan[] {
   const problem = spotProblem(raw, lex);
   const termed = termedFragments(problem, lex);
+  const settings = new Map((problem.lexSettings ?? []).map((s) => [s.entry, s]));
   // 言い方の中心・型 → その連想の id（先に書いたもの・先に出したものを残す）
   const titles = new Map<string, string>();
   const patterns = new Map<string, string>();
@@ -485,11 +511,16 @@ export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): F
         return { entry: e, title, stat: chance(f.term.id, m.id, lex, problem.id), outcome: { kind: "same", as: same } };
       }
       keep(title, m.patternId, lexId(f.id, e.id));
-      const { stat, likely, low } = likelyOf(problem, f, m.id, others, lex);
-      // ほかの着眼点をすべて見つけても起こりにくいときだけ、はじける。
-      // 大きくする着眼点もある（「選ぶ」でも「委員長」があれば順列）ときは、はじけずに大きさだけ変える。
-      const all = sigmoid(likely.base + Object.values(likely.by ?? {}).reduce((a, w) => a + w, 0));
-      const rejectedBy: Rejection[] = (all <= POP_P ? low : []).map(({ g, s }) => {
+      const { stat, base, all, low } = likelyOf(problem, f, m.id, others, lex);
+      const setting = settings.get(e.id);
+      const likely: Likely = { base, ...(setting?.size ? { size: setting.size } : {}) };
+      const rejectedBy: Rejection[] = (setting?.rejectedBy ?? []).flatMap((r) => {
+        const id = resolveFragment(problem, r.fragmentId);
+        return id && id !== f.id ? [{ fragmentId: id, reason: r.reason }] : [];
+      });
+      // ほかの着眼点をすべて見つけても起こりにくいときだけ、はじける候補にする。
+      // 起こりやすくする着眼点もある（「選ぶ」でも「委員長」があれば順列）ときは、提案しない。
+      const suggested: Rejection[] = (all <= POP_P ? low : []).map(({ g, s }) => {
         // 同じことばのほかの連想のうち、g があるときにいちばんよく使うもの
         const best = own
           .filter((o) => o !== e)
@@ -498,7 +529,7 @@ export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): F
           .sort((a, b) => b.k - a.k)[0];
         return { fragmentId: g.id, reason: popReason(f.term, g.term, title, s, best) };
       });
-      return { entry: e, title, stat, outcome: { kind: "shown", likely, rejectedBy } };
+      return { entry: e, title, stat, outcome: { kind: "shown", likely, rejectedBy, suggested } };
     });
     // 出すもの（起こりやすい順）、出さないものの順
     results.sort((a, b) => Number(a.outcome.kind === "same") - Number(b.outcome.kind === "same") || b.stat.p - a.stat.p);
@@ -515,14 +546,13 @@ export function expandProblem(raw: Problem, lex: LexiconData = activeLexicon()):
   const plan = planProblem(problem, lex);
   if (plan.length === 0) return problem;
   const termed = termedFragments(problem, lex);
-  // 手で書いた連想も、同じ型の解き方が着眼点のことばの連想にあれば、起こりやすさで大きさを変える
+  // 手で書いた連想も、同じ型の解き方が着眼点のことばの連想にあれば、その起こりやすさの大きさで出す
   const own: Association[] = problem.associations.map((a) => {
     const f = termed.find((t) => t.id === a.fragmentId);
     if (!f || !a.patternId) return a;
     const entry = entriesOf(f.term.id, lex).find((e) => methodOf(e.method, lex)?.patternId === a.patternId);
     if (!entry) return a;
-    const others = termed.filter((g) => g.term.id !== f.term.id);
-    return { ...a, likely: likelyOf(problem, f, entry.method, others, lex).likely };
+    return { ...a, likely: { base: round(logit(chance(f.term.id, entry.method, lex, problem.id).p)) } };
   });
   const extra: Association[] = [];
   // 同じ連想が思い浮かぶ、ほかの着眼点（連想の id → 着眼点）
@@ -557,6 +587,56 @@ export function expandProblem(raw: Problem, lex: LexiconData = activeLexicon()):
     return more.length > 0 ? { ...a, also: more } : a;
   };
   return { ...problem, associations: [...own, ...extra].map(withAlso) };
+}
+
+/** 辞書の連想の設定（lexSettings）で、直すとよいこと。 */
+export interface SettingIssue {
+  /** 設定した辞書の連想の id */
+  entry: string;
+  message: string;
+  /** 直すまで、問題として使わない方がよいもの（使う解き方がはじける、など） */
+  blocking: boolean;
+}
+
+/**
+ * 辞書の連想の設定を確かめる。いちばん大事なのは、その問題で使う解き方をはじけさせていないこと
+ * （内蔵の問題は、問題文の例に書いた「使う解き方」でくらべる）。
+ */
+export function checkLexSettings(raw: Problem, lex: LexiconData = activeLexicon()): SettingIssue[] {
+  const problem = spotProblem(raw, lex);
+  const shown = new Map<string, string>();
+  for (const f of planProblem(problem, lex)) {
+    for (const r of f.results) if (r.outcome.kind === "shown") shown.set(r.entry.id, f.fragmentId);
+  }
+  const used = new Set(lex.examples.filter((x) => x.problem === raw.id).flatMap((x) => x.methods));
+  const issues: SettingIssue[] = [];
+  const seen = new Set<string>();
+  for (const s of raw.lexSettings ?? []) {
+    const add = (message: string, blocking: boolean) => issues.push({ entry: s.entry, message, blocking });
+    const e = lex.entries.find((x) => x.id === s.entry);
+    if (!e) {
+      add("辞書にない連想（辞書から消えた連想）の設定があります。", true);
+      continue;
+    }
+    const title = entryTitle(e, lex);
+    if (seen.has(s.entry)) add(`「${title}」の設定が2つあります。`, true);
+    seen.add(s.entry);
+    const at = shown.get(s.entry);
+    if (at === undefined) {
+      add(`「${title}」は、この問題では出ないので、設定は使われません。`, false);
+      continue;
+    }
+    for (const r of s.rejectedBy ?? []) {
+      const id = resolveFragment(problem, r.fragmentId);
+      if (!id) add(`「${title}」をはじけさせる所が、問題文にありません。`, true);
+      else if (id === at) add(`「${title}」は、自分のことばでは、はじけさせられません。`, true);
+      if (r.reason.trim() === "") add(`「${title}」の、はじける理由を書いてください。`, true);
+    }
+    if ((s.rejectedBy?.length ?? 0) > 0 && used.has(e.method)) {
+      add(`「${title}」は、この問題で使う解き方です。はじけさせないでください。`, true);
+    }
+  }
+  return issues;
 }
 
 /** あることばについて、例から数えたこと（辞書のページで見せる）。 */
@@ -620,7 +700,7 @@ export function termProfile(termId: string, lex: LexiconData = activeLexicon()):
   return { n: mine.length, methods, together, similar };
 }
 
-/** ある連想が、ほかのことばがあるとどう変わるか（大きくなる・小さくなる・はじける）。 */
+/** ほかのことばと一緒のとき、ある連想の解き方を使う割合がどう変わるか（よく使う・あまり使わない・ほとんど使わない＝はじける提案）。大きさは変えない。 */
 export interface EntryEffect {
   term: Term;
   stat: Stat;

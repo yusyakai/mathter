@@ -10,7 +10,7 @@ import {
   type EntryOutcome,
 } from "./lexicon";
 import { isLexId, lexFragmentOf } from "./thoughts";
-import type { LexExample, LexiconData, Problem } from "./types";
+import type { LexExample, LexiconData, Problem, Rejection } from "./types";
 
 /*
  * 辞書を直したときの、変わったところと、問題での出方の変化（開発用の機能で使う。画面に依存しない）。
@@ -50,11 +50,13 @@ export function exampleName(x: LexExample): string {
   return plain.length > 24 ? `${plain.slice(0, 24)}…` : plain;
 }
 
-/** 辞書を変えると、シャボン玉の出方（出る連想・大きさ・はじける着眼点）が変わる問題。 */
+/**
+ * 辞書を変えると、シャボン玉の出方（出る連想・大きさ）や、はじける提案が変わる問題
+ * （はじけるのは問題に書いたものだけなので、辞書を変えても変わらない。提案が変わったら、作る人が見直す）。
+ */
 export function affectedProblems(problems: Problem[], before: LexiconData, after: LexiconData): Problem[] {
   const look = (p: Problem, lex: LexiconData) => {
     const e = expandProblem(p, lex);
-    const all = e.fragments.map((f) => f.id);
     return JSON.stringify([
       e.segments.map((s) => s.fragmentId ?? ""),
       e.associations.map((a) => [
@@ -64,8 +66,9 @@ export function affectedProblems(problems: Problem[], before: LexiconData, after
         a.patternId,
         a.also,
         a.rejectedBy?.map((r) => r.fragmentId),
-        a.likely ? [likelySize(a.likely, []), likelySize(a.likely, all)] : undefined,
+        a.likely ? likelySize(a.likely) : undefined,
       ]),
+      planProblem(p, lex).map((f) => f.results.map((r) => (r.outcome.kind === "shown" ? r.outcome.suggested.map((x) => x.fragmentId) : []))),
     ]);
   };
   return problems.filter((p) => look(p, before) !== look(p, after));
@@ -103,21 +106,20 @@ export function termUses(problems: Problem[], termId: string, lex: LexiconData, 
 }
 
 const SIZE: Record<BubbleSize, string> = { small: "小さく", medium: "ふつうの大きさで", large: "大きく" };
-const SIZE_TO: Record<BubbleSize, string> = { small: "小さく", medium: "ふつうの大きさに", large: "大きく" };
 
 /**
- * 出方を、先生が読める文にする（はじめの大きさ、着眼点をすべて見つけたときの大きさ、はじける着眼点）。
+ * 出方を、先生が読める文にする（大きさ、問題に書いたはじける着眼点、辞書のはじける提案のうち問題にまだ書いていないもの）。
  * fragmentId は、その連想を出すことばの着眼点。
  */
 export function outcomeText(outcome: EntryOutcome, problem: Problem, fragmentId?: string): string {
   switch (outcome.kind) {
     case "shown": {
-      const first = likelySize(outcome.likely, []);
-      const last = likelySize(outcome.likely, problem.fragments.map((f) => f.id));
-      const size = first === last ? `${SIZE[first]}出る` : `${SIZE[first]}出て、着眼点をすべて見つけると${SIZE_TO[last]}なる`;
-      return outcome.rejectedBy.length === 0
-        ? size
-        : `${size}。「${outcome.rejectedBy.map((r) => fragmentText(problem, r.fragmentId)).join("」「")}」を見つけるとはじける`;
+      const names = (rs: Rejection[]) => rs.map((r) => fragmentText(problem, r.fragmentId)).join("」「");
+      const size = `${SIZE[likelySize(outcome.likely)]}出る${outcome.likely.size ? "（大きさは作る人が決めた）" : ""}`;
+      const popped = outcome.rejectedBy.length === 0 ? "" : `。「${names(outcome.rejectedBy)}」を見つけるとはじける`;
+      const open = outcome.suggested.filter((s) => !outcome.rejectedBy.some((r) => r.fragmentId === s.fragmentId));
+      const proposal = open.length === 0 ? "" : `。辞書の提案：「${names(open)}」を見つけるとはじける（問題にはまだ書いていない）`;
+      return `${size}${popped}${proposal}`;
     }
     case "same": {
       // 辞書の連想どうしと、作る人が書いていない所（自動で押せるようにしたことば）では、同じ連想をまとめて出す

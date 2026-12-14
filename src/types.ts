@@ -106,6 +106,27 @@ export interface Problem {
   combinations: Combination[];
   skeleton: SkeletonStep[];
   solution: SolutionStep[];
+  /** 辞書から出る連想の、この問題での設定（大きさ・はじける着眼点）。作る人が決める */
+  lexSettings?: LexSetting[];
+}
+
+/** シャボン玉の大きさ。 */
+export type BubbleSize = "small" | "medium" | "large";
+
+/**
+ * 辞書から出る連想の、この問題での設定。作る人が、問題を作る画面で辞書の提案を見て決める。
+ * 辞書は、はじける候補を提案するだけで、はじけるかどうかは決めない（ここに書いたものだけがはじける）。
+ */
+export interface LexSetting {
+  /** 辞書の連想の id（`src/data/lexicon.json` の entries） */
+  entry: string;
+  /** この問題での大きさ。なければ、ことばからの一般的な大きさ（問題文の例から数える） */
+  size?: BubbleSize;
+  /**
+   * ほかの着眼点を見つけると、いらないと分かって消える。
+   * 辞書のことばの着眼点は `w:ことばのid` と書く（作る人がそのことばの着眼点を書いていれば、それにあたる）
+   */
+  rejectedBy?: Rejection[];
 }
 
 /** 思考ボードに置けるカード（連想または組み合わせ） */
@@ -188,10 +209,11 @@ export interface LexiconData {
 }
 
 /**
- * 辞書の連想の起こりやすさ（シャボン玉の大きさのもと）。対数オッズで、
- * base はことばだけで見たとき、by は着眼点ごとに、その着眼点を見つけたときに足す値。
+ * 辞書の連想の起こりやすさ（シャボン玉の大きさのもと）。base は、ことばだけで見たときの対数オッズ
+ * （問題文の例から数えた、ことばからの一般的な起こりやすさ。問題のほかのことばでは変えない）。
+ * size は、作る人がその問題で決めた大きさで、あれば base より優先する。
  */
 export interface Likely {
   base: number;
-  by?: Record<string, number>;
+  size?: BubbleSize;
 }

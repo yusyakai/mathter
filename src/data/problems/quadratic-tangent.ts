@@ -200,5 +200,74 @@ export const tangent: Problem = {
         "a4"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "touch.two-circles",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-param",
+          "reason": "「定数（$a$ など）」があると、「重解（$D=0$）」を使うことが多い（「接する」と「定数（$a$ など）」がある4問のうち4問）。「中心間の距離と半径」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "touch.tangent-radius",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-param",
+          "reason": "「定数（$a$ など）」があると、「重解（$D=0$）」を使うことが多い（「接する」と「定数（$a$ など）」がある4問のうち4問）。「接線は半径に垂直」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "touch.tangent-slope",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-param",
+          "reason": "「定数（$a$ など）」があると、「重解（$D=0$）」を使うことが多い（「接する」と「定数（$a$ など）」がある4問のうち4問）。「接線の傾き＝微分係数」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "param.axis-cases",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-touch",
+          "reason": "「接する」があると、「文字の方程式・不等式にする」を使うことが多い（「定数（$a$ など）」と「接する」がある4問のうち2問）。「軸と区間の位置で場合分け」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "param.cases",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-touch",
+          "reason": "「接する」があると、「文字の方程式・不等式にする」を使うことが多い（「定数（$a$ など）」と「接する」がある4問のうち2問）。「係数の符号で場合分け」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-quadfn",
+          "reason": "「2次関数」があると、「文字でグラフが動く」を使うことが多い（「定数（$a$ など）」と「2次関数」がある8問のうち4問）。「係数の符号で場合分け」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "quadfn.graph",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-param",
+          "reason": "「定数（$a$ など）」があると、「平方完成」を使うことが多い（「2次関数」と「定数（$a$ など）」がある8問のうち5問）。「グラフをかく」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "quadfn.formula",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-param",
+          "reason": "「定数（$a$ など）」があると、「平方完成」を使うことが多い（「2次関数」と「定数（$a$ など）」がある8問のうち5問）。「解の公式」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

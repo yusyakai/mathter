@@ -113,7 +113,7 @@ test("模範の骨組みがなくても試せる。その問題では「配置�
   await expect(page.getByText("配置を確かめる")).toHaveCount(0);
 });
 
-test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出て、使わないものははじける", async ({ page }) => {
+test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出る。はじけるのは、辞書の提案を見て「はじけさせる」を押したものだけ", async ({ page }) => {
   await page.goto("/#/edit");
   await page.getByText("新しい問題を作る").click();
   await page.getByPlaceholder("例：文字を含む2次関数の最小値").fill("2次関数の最小値");
@@ -135,8 +135,19 @@ test("着眼点を辞書のことばにひも付けると、手で書かなく�
   // 選んだ文字から、辞書のことばが自動で選ばれ、辞書の連想が一覧に出る
   const s3 = step(page, 3);
   await expect(s3.locator(".block").nth(1).locator("select").first()).toHaveValue("t-maxmin");
-  await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("微分");
-  await expect(s3.locator(".block").nth(1).locator(".lex-preview")).toContainText("を見つけるとはじける");
+  const preview = s3.locator(".block").nth(1).locator(".lex-preview");
+  await expect(preview).toContainText("微分");
+  // 辞書は「はじける提案」を出すだけ。押すと、その問題ではじけるようになり、理由を書きかえられる
+  const derivative = preview.locator('[data-entry="maxmin.derivative"]');
+  const proposal = derivative.locator(".lex-proposal", { hasText: "辞書の提案：「2次関数」を見つけるとはじける" });
+  await expect(proposal).toBeVisible();
+  await proposal.locator("button").click();
+  await expect(proposal).toHaveCount(0);
+  const popped = derivative.locator(".lex-pop", { hasText: "「2次関数」を見つけるとはじける" });
+  await expect(popped.getByRole("textbox")).not.toHaveValue("");
+  // 大きさは、その問題で変えられる
+  await derivative.locator("select").selectOption("large");
+  await expect(derivative.locator(".lex-chip")).toHaveClass(/is-large/);
   // 模範解答だけ入れれば試せる（連想は手で書いていない）
   await step(page, 6).getByText("＋ 行を足す").click();
   await step(page, 6).locator("textarea").first().fill("$y=(x+1)^2-1$ より、$x=-1$ で最小値 $-1$");

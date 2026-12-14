@@ -154,5 +154,99 @@ export const bisector: Problem = {
         "c2"
       ]
     }
+  ],
+  "lexSettings": [
+    {
+      "entry": "bisector.incenter",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「辺の比に分ける」を使うことが多い（「角の二等分線」と「長さ」がある4問のうち3問）。「内心は角の二等分線の交点」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.pythag",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「角の二等分線」があると、「辺の比に分ける」を使うことが多い（「長さ」と「角の二等分線」がある4問のうち3問）。「三平方の定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "length.power",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「角の二等分線」があると、「辺の比に分ける」を使うことが多い（「長さ」と「角の二等分線」がある4問のうち3問）。「方べきの定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-intersection",
+          "reason": "「交点」があると、「辺の比に分ける」などを使う（「長さ」と「交点」がある12問のうち4問）。「方べきの定理」を使ったのは1問だけ。"
+        }
+      ]
+    },
+    {
+      "entry": "length.similar",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「角の二等分線」があると、「辺の比に分ける」を使うことが多い（「長さ」と「角の二等分線」がある4問のうち3問）。「相似な三角形を見つける」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "intersection.simultaneous",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「交点」と「角の二等分線」がある6問では、「連立して解く」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「交点」と「長さ」がある12問のうち、「連立して解く」を使ったのは1問だけ。"
+        }
+      ]
+    },
+    {
+      "entry": "intersection.menelaus",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「交点」と「角の二等分線」がある6問では、「メネラウスの定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「連立して解く」などを使う（「交点」と「長さ」がある12問のうち1問）。「メネラウスの定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "intersection.ceva",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「交点」と「角の二等分線」がある6問では、「チェバの定理」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「連立して解く」などを使う（「交点」と「長さ」がある12問のうち1問）。「チェバの定理」を使った問題はない。"
+        }
+      ]
+    },
+    {
+      "entry": "intersection.y0",
+      "rejectedBy": [
+        {
+          "fragmentId": "w:t-bisector",
+          "reason": "「交点」と「角の二等分線」がある6問では、「$y=0$ とおく」を使った問題はない。"
+        },
+        {
+          "fragmentId": "w:t-length",
+          "reason": "「長さ」があると、「連立して解く」などを使う（「交点」と「長さ」がある12問のうち1問）。「$y=0$ とおく」を使った問題はない。"
+        }
+      ]
+    }
   ]
 };

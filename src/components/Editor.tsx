@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  addLexRejection,
   addMark,
+  editLexReason,
   editText,
   fromProblem,
   issues,
   label,
   nextId,
+  removeLexRejection,
   removeMark,
   removeThought,
+  setLexSize,
   toProblem,
   type Draft,
   type Section,
@@ -19,18 +23,16 @@ import {
   saveCustomPattern,
   useCustomPatterns,
 } from "../library";
-import { expandProblem, fragmentText, isLexId, likelySize, type BubbleSize } from "../lexicon";
+import { checkLexSettings, expandProblem, fragmentText, isWordSpot, planProblem, spotProblem, type FragmentPlan } from "../lexicon";
 import { useDevState } from "../lexiconStore";
 import { MAX_ASSOCIATIONS, sourcesOf } from "../thoughts";
 import type { Problem } from "../types";
 import { GraphEditor } from "./GraphEditor";
+import { LexSettings } from "./LexSettings";
 import { downloadProblem } from "./MyProblems";
 import { ProblemText } from "./ProblemText";
 import { Rich } from "./Rich";
 import { TextField } from "./TextField";
-
-/** 辞書の連想のシャボン玉の大きさ（作る人に見せる言い方）。 */
-const SIZE_LABEL: Record<BubbleSize, string> = { small: "小", medium: "中", large: "大" };
 
 const circled = (n: number) => (n <= 20 ? String.fromCharCode(0x245f + n) : `(${n})`);
 
@@ -61,7 +63,29 @@ export function Editor({ problem }: { problem: Problem }) {
   const { active: lex } = useDevState();
   const terms = lex.terms;
   const expanded = useMemo(() => expandProblem(built, lex), [built, lex]);
-  const list = useMemo(() => issues(draft), [draft]);
+  // 辞書の連想の出方（大きさの順・はじける提案）。辞書のことばは、着眼点にしなくても押せる
+  const spotted = useMemo(() => spotProblem(built, lex), [built, lex]);
+  const plan = useMemo(() => planProblem(spotted, lex), [spotted, lex]);
+  const list = useMemo(
+    () => [
+      ...issues(draft),
+      ...checkLexSettings(built, lex).map((x) => ({ section: "marks" as const, message: x.message, blocking: false })),
+    ],
+    [draft, built, lex],
+  );
+  /** ある着眼点のことばから出る辞書の連想と、この問題での設定 */
+  const lexSettingsOf = (f: FragmentPlan) => (
+    <LexSettings
+      problem={spotted}
+      plan={f}
+      settings={draft.lexSettings}
+      onSize={(entry, size) => update((d) => setLexSize(d, entry, size))}
+      onAdd={(entry, at, reason) => update((d) => addLexRejection(d, entry, at, reason))}
+      onReason={(entry, at, reason) => update((d) => editLexReason(d, entry, at, reason))}
+      onRemove={(entry, at) => update((d) => removeLexRejection(d, entry, at))}
+    />
+  );
+  const autoWords = plan.filter((f) => isWordSpot(f.fragmentId));
   const blocking = list.filter((x) => x.blocking);
   const thoughts = [...draft.associations, ...draft.combinations];
   const units = [...new Set(patterns.map((p) => p.unit))];
@@ -203,7 +227,7 @@ export function Editor({ problem }: { problem: Problem }) {
 
       <Step number={3} title="着眼点ごとの連想">
         <p className="guide">
-          上から順に「見る順番」になります。着眼点が連想辞書のことば（「最小値」「2次関数」「並べる」など、問題文に書いてある言い方）にあたるときは、ことばを選ぶだけで、辞書の連想が自動で出ます（<a href="#/lexicon">連想辞書を見る</a>）。辞書の連想は、ほかの着眼点のことばによって大きさが変わり、使わないものははじけます。辞書にない、この問題だけの連想は、ここに入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
+          上から順に「見る順番」になります。着眼点が連想辞書のことば（「最小値」「2次関数」「並べる」など、問題文に書いてある言い方）にあたるときは、ことばを選ぶだけで、辞書の連想が自動で出ます（<a href="#/lexicon">連想辞書を見る</a>）。辞書の連想は、そのことばからの一般的な大きさで、大きい順に並びます。この問題で大きさを変えたいときは選んでください。辞書は、ほかの着眼点のことばがあるとほとんど使わない連想を「はじける提案」として出します。はじけるのは、「はじけさせる」を押したものだけです。辞書にない、この問題だけの連想は、ここに入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
           思い浮かびやすいけれど実は使わない連想には、「消える着眼点」を付けます。生徒がその着眼点を見つけると、シャボン玉がはじけて理由が出ます（例：「最小値」→「微分」は、「2次関数」を見つけると消える）。
         </p>
         {draft.marks.length === 0 && <p className="guide">まだ着眼点がありません。2 で作ってください。</p>}
@@ -258,35 +282,10 @@ export function Editor({ problem }: { problem: Problem }) {
               </label>
               {m.term && (
                 <div className="lex-preview">
-                  <span className="field-label">辞書から自動で出る連想</span>
-                  {expanded.associations.filter((a) => a.fragmentId === m.id && isLexId(a.id)).length === 0 ? (
-                    <p className="guide">この問題では、足される連想はありません（手で書いた連想と同じものは出しません）。</p>
-                  ) : (
-                    <ul className="lex-list">
-                      {expanded.associations
-                        .filter((a) => a.fragmentId === m.id && isLexId(a.id))
-                        .map((a) => {
-                          const first = likelySize(a.likely, []);
-                          const last = likelySize(a.likely, expanded.fragments.map((f) => f.id));
-                          return (
-                            <li key={a.id}>
-                              <span className={`lex-chip is-${first}`}>
-                                <Rich text={a.title} />
-                              </span>
-                              <span className="lex-size">
-                                {SIZE_LABEL[first]}
-                                {last !== first && ` → すべて見つけると${SIZE_LABEL[last]}`}
-                              </span>
-                              {a.rejectedBy?.map((r) => (
-                                <span key={r.fragmentId} className="lex-far">
-                                  「<Rich text={fragmentText(expanded, r.fragmentId)} />」を見つけるとはじける：<Rich text={r.reason} />
-                                </span>
-                              ))}
-                            </li>
-                          );
-                        })}
-                    </ul>
-                  )}
+                  <span className="field-label">辞書から自動で出る連想（大きい順）</span>
+                  {plan.filter((f) => f.fragmentId === m.id).map((f) => (
+                    <div key={f.fragmentId}>{lexSettingsOf(f)}</div>
+                  ))}
                 </div>
               )}
               {m.term && mine.length > 0 && <div className="field-label">この問題だけの連想</div>}
@@ -463,6 +462,24 @@ export function Editor({ problem }: { problem: Problem }) {
             </div>
           );
         })}
+        {autoWords.length > 0 && (
+          <div className="block">
+            <div className="block-head">
+              <span className="block-title">着眼点にしていない、問題文の辞書のことば</span>
+            </div>
+            <p className="guide">
+              問題文にある辞書のことばは、着眼点にしなくても押せて、辞書の連想が出ます（見る順番は、上の着眼点のあと）。
+            </p>
+            {autoWords.map((f) => (
+              <div key={f.fragmentId} className="lex-preview">
+                <span className="field-label">
+                  「<Rich text={fragmentText(spotted, f.fragmentId)} />」から出る連想（大きい順）
+                </span>
+                {lexSettingsOf(f)}
+              </div>
+            ))}
+          </div>
+        )}
         {notes("marks")}
       </Step>
 

@@ -14,7 +14,7 @@ import {
   turnOnJudge,
 } from "./helpers";
 
-test("連想辞書のページで、ことばごとの解き方と起こりやすさ、ほかのことばによる変化が見られる", async ({ page }) => {
+test("連想辞書のページで、ことばごとの解き方と起こりやすさ、ほかのことばと一緒のときのはじける提案が見られる", async ({ page }) => {
   await page.goto("/#/edit");
   await page.getByRole("link", { name: "連想辞書" }).first().click();
   const diff = page.locator('.lex-term[data-term="t-maxmin"] .lex-entry').filter({ has: page.locator(".lex-chip", { hasText: "微分" }) });
