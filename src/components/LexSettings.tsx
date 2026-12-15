@@ -16,13 +16,16 @@ interface Props {
   onAdd: (entry: string, fragmentId: string, reason: string) => void;
   onReason: (entry: string, fragmentId: string, reason: string) => void;
   onRemove: (entry: string, fragmentId: string) => void;
+  /** 残す理由を書く（undefined なら外す） */
+  onKeep: (entry: string, reason: string | undefined) => void;
 }
 
 /**
  * ある着眼点のことばから出る辞書の連想を、起こりやすい順（一般的な大きさの順）に並べ、この問題での設定を決める。
- * 大きさは変えられる。辞書の「はじける提案」は、作る人が「はじけさせる」を押したものだけが、はじける。
+ * 大きさは変えられる。辞書が提案する消せる理由は、作る人が「この理由を使う」を押したものだけを使う。
+ * 解くのに使う連想には、残す理由を書ける。
  */
-export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, onRemove }: Props) {
+export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, onRemove, onKeep }: Props) {
   const shown = plan.results.flatMap((r) => (r.outcome.kind === "shown" ? [{ r, outcome: r.outcome }] : []));
   if (shown.length === 0) {
     return <p className="guide">この問題では、足される連想はありません（手で書いた連想と同じものは出しません）。</p>;
@@ -35,6 +38,7 @@ export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, 
         const confirmed = setting?.rejectedBy ?? [];
         const at = new Set(confirmed.map((c) => resolveFragment(problem, c.fragmentId)));
         const open = outcome.suggested.filter((s) => !at.has(s.fragmentId));
+        const keep = setting?.keepReason;
         return (
           <li key={r.entry.id} data-entry={r.entry.id}>
             <div className="lex-row">
@@ -60,14 +64,14 @@ export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, 
                 <div key={c.fragmentId} className="lex-pop">
                   <div className="lex-pop-head">
                     <span>
-                      「{where ? <Rich text={fragmentText(problem, where)} /> : "問題文にない所"}」を見つけるとはじける
+                      消せる理由（きっかけ：「{where ? <Rich text={fragmentText(problem, where)} /> : "問題文にない所"}」）
                     </span>
                     <button type="button" onClick={() => onRemove(r.entry.id, c.fragmentId)}>
-                      はじけさせない
+                      この理由を外す
                     </button>
                   </div>
                   <TextField
-                    label="はじける理由（生徒が跡をタップすると出る）"
+                    label="消せる理由（生徒がこのシャボン玉を消したときに出る）"
                     rows={2}
                     value={c.reason}
                     onChange={(v) => onReason(r.entry.id, c.fragmentId, v)}
@@ -75,17 +79,43 @@ export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, 
                 </div>
               );
             })}
-            {open.map((s) => (
-              <div key={s.fragmentId} className="lex-proposal">
-                <span>
-                  辞書の提案：「<Rich text={fragmentText(problem, s.fragmentId)} />」を見つけるとはじける。
-                  <Rich text={s.reason} />
-                </span>
-                <button type="button" onClick={() => onAdd(r.entry.id, settingFragmentId(problem, s.fragmentId), s.reason)}>
-                  はじけさせる
-                </button>
+            {keep !== undefined && (
+              <div className="lex-pop">
+                <div className="lex-pop-head">
+                  <span>残す理由（解くのに使う連想）</span>
+                  <button type="button" onClick={() => onKeep(r.entry.id, undefined)}>
+                    残す理由を外す
+                  </button>
+                </div>
+                <TextField
+                  label="残す理由（生徒がこのシャボン玉を消したときに出る）"
+                  rows={2}
+                  value={keep}
+                  onChange={(v) => onKeep(r.entry.id, v)}
+                />
               </div>
-            ))}
+            )}
+            {keep === undefined &&
+              open.map((s) => (
+                <div key={s.fragmentId} className="lex-proposal">
+                  <span>
+                    辞書の提案（きっかけ：「<Rich text={fragmentText(problem, s.fragmentId)} />」）：
+                    <Rich text={s.reason} />
+                    <span className="lex-evidence">
+                      根拠：
+                      <Rich text={s.evidence} />
+                    </span>
+                  </span>
+                  <button type="button" onClick={() => onAdd(r.entry.id, settingFragmentId(problem, s.fragmentId), s.reason)}>
+                    この理由を使う
+                  </button>
+                </div>
+              ))}
+            {keep === undefined && confirmed.length === 0 && (
+              <button type="button" className="lex-keep-add" onClick={() => onKeep(r.entry.id, "")}>
+                ＋ 残す理由を書く（解くのに使うとき）
+              </button>
+            )}
           </li>
         );
       })}

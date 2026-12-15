@@ -20,8 +20,10 @@ interface AiDraft {
     title: string;
     detail: string;
     graph?: GraphSpec;
-    /** ほかの着眼点を見つけると消える連想の、消す着眼点（marks の文字列）と理由 */
+    /** この問題では使わない連想の、消せる理由と、そのきっかけの着眼点（marks の文字列） */
     rejectedBy?: { mark: string; reason: string }[];
+    /** 解くのに使う連想の、残す理由 */
+    keepReason?: string;
   }[];
   combinations: { key: string; from: string[]; title: string; detail: string; graph?: GraphSpec }[];
   skeleton: string[][];
@@ -52,6 +54,7 @@ export function toAiDraft(p: Problem): AiDraft {
       ...(a.rejectedBy?.length
         ? { rejectedBy: a.rejectedBy.map((r) => ({ mark: markText(r.fragmentId), reason: r.reason })) }
         : {}),
+      ...(a.keepReason ? { keepReason: a.keepReason } : {}),
     })),
     combinations: p.combinations.map((c) => ({
       key: k(c.id),
@@ -100,7 +103,7 @@ mathter は「問題文のどこに目をつけ、そこから何を連想し、
 - text: 問題文。数式は $ で囲んだ LaTeX で書く
 - marks: 着眼点。問題文（text）の中の一部分を、そのままの文字列で書く。生徒が見るべき順に並べる。3〜5個
   - 問題文にある下の「連想辞書のことば」は、marks に書かなくても生徒が押せて、辞書の連想が出る。marks に書くのは、見る順番を付けたい所（求めるもの・大事な条件）と、辞書にない所（式・数値・この問題だけの用語）
-  - 着眼点が「連想辞書のことば」にあたるときは、{"text": 着眼点の文字列, "term": ことばの id} と書く。そのことばの連想は辞書から自動で出るので、associations には書かなくてよい（辞書の連想の大きさと、はじけるかどうかは、作る人が画面で決める）
+  - 着眼点が「連想辞書のことば」にあたるときは、{"text": 着眼点の文字列, "term": ことばの id} と書く。そのことばの連想は辞書から自動で出るので、associations には書かなくてよい（辞書の連想の大きさと、消せる理由・残す理由は、作る人が画面で決める）
   - ことばは、問題文に書いてある言い方で選ぶ（「並べる」と書いてあれば「並べる」、「選ぶ」と書いてあれば「選ぶ」。解き方の名前に言いかえない）
   - 式ではなく、ことばの部分を着眼点にしてことばの id を付ける（「2次関数 $y=x^2-2x$」なら「2次関数」に付ける。式には、式から読み取ることを associations に書く）
 - associations: 着眼点から連想すること。辞書にない、この問題だけの連想を書く（辞書のことばにひも付けた着眼点は0個でもよい。そうでない着眼点は1個以上）。着眼点1つにつき5個まで。生徒がその語を見て思い浮かべそうなものを幅広く出す（正しい方針だけでなく、思い浮かびやすいが実は使わないものも入れる）
@@ -109,8 +112,10 @@ mathter は「問題文のどこに目をつけ、そこから何を連想し、
   - pattern: 下の「型の一覧」に合うものがあればその id、なければ null
   - title: 思考ボードのカードに出すことば。単語か短い文にする（15字くらいまで。例：「平方完成」「頂点か端点」「文字でグラフが動く」）。生徒がそのまま解答の骨組みに置けることばにする
   - detail: カードを開くと出る説明。なぜそう考えるか、どう使うか。計算の手順をすべて書くのではなく、考え方を1〜2文で
-  - title・detail・reason は、ほかの問題でも通じる書き方にする。この問題の数値や式、計算した値を書かない（「$0.236\\cdots$ と書く」ではなく「小数で近似する」、「$\\cos120^\\circ=-\\dfrac12$」ではなく「$\\cos(180^\\circ-\\theta)=-\\cos\\theta$」）。この問題で具体的になる内容は combinations と solution に書く
-  - rejectedBy: 思い浮かびやすいが、ほかの着眼点を見ると「いらない」と分かる連想に付ける。[{"mark": 消す着眼点（marks の文字列。自分の着眼点以外）, "reason": いらない理由を1文で}]。例：「最小値」からの「微分」は、「2次関数」を見ると平方完成で足りるので消える。rejectedBy を付けた連想は、combinations・skeleton・solution には使わない
+  - title・detail・reason・keepReason は、ほかの問題でも通じる書き方にする。この問題の数値や式、計算した値を書かない（「$0.236\\cdots$ と書く」ではなく「小数で近似する」、「$\\cos120^\\circ=-\\dfrac12$」ではなく「$\\cos(180^\\circ-\\theta)=-\\cos\\theta$」）。この問題で具体的になる内容は combinations と solution に書く
+  - 生徒は、いらないと思ったシャボン玉（連想）を自分で消し、消した理由が合っているかを確かめる。そのときに出す理由を書く。理由は、問題文のことばやほかの連想から判断できる書き方にする（「問題文に「〜」があるので、「〜」で考えられる。「〜」は使わなくてよい。」）
+  - rejectedBy: 思い浮かびやすいが、この問題では使わない連想に付ける消せる理由。[{"mark": きっかけになる着眼点（marks の文字列。自分の着眼点以外）, "reason": 消せる理由を1〜2文で}]。例：「最小値」からの「微分」は、mark「2次関数」、reason「問題文に「2次関数」があるので、「平方完成」で考えられる。「微分」は使わなくてよい。」。rejectedBy を付けた連想は、combinations・skeleton・solution には使わない
+  - keepReason: 解くのに使う連想を生徒が消したときに出す、残す理由を1〜2文で（例：「問題文に「最小値」があり、2次関数なので、頂点が分かる平方完成を使う。」）。書かなくてもよい。rejectedBy と両方は書かない
 - combinations: 2つの考えをくっつけると生まれる新しい考え。0〜4個
   - key: "C1" "C2" … の名前
   - from: もとになる2つの考えの key（連想でも、別の組み合わせでもよい）
@@ -251,6 +256,8 @@ export function fromAiDraft(
       const by = markId.get(str(r.mark).trim());
       return by && by !== fragmentId ? [{ fragmentId: by, reason: str(r.reason) }] : [];
     });
+    // 消せる理由と残す理由の両方があれば、消せる理由を残す（解答に使っていれば、直すことの一覧に出る）
+    const keepReason = rejectedBy.length === 0 ? str(a.keepReason).trim() : "";
     associations.push({
       id: aid,
       fragmentId,
@@ -259,6 +266,7 @@ export function fromAiDraft(
       detail: str(a.detail),
       ...(graph ? { graph } : {}),
       ...(rejectedBy.length ? { rejectedBy } : {}),
+      ...(keepReason ? { keepReason } : {}),
     });
   }
 
@@ -302,7 +310,7 @@ export function fromAiDraft(
           fromThoughts: refs(s.thoughts),
         };
       }),
-      // 辞書の連想の大きさ・はじける設定は、作る人が画面で辞書の提案を見て決める
+      // 辞書の連想の大きさ・消せる理由・残す理由は、作る人が画面で辞書の提案を見て決める
       lexSettings: [],
     },
   };

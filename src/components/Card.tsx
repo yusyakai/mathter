@@ -29,8 +29,6 @@ interface Props {
   removeLabel?: string;
   /** 色のクラス（もとの着眼点の色） */
   hue?: string;
-  /** ほかの着眼点を見つけて、いらないと分かった連想なら、その理由 */
-  rejected?: string;
 }
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
@@ -54,7 +52,6 @@ export function Card({
   onRemove,
   removeLabel,
   hue,
-  rejected,
 }: Props) {
   const data: DragData = { kind: "card", thoughtId: thought.id };
   const zone: DropZone = { zone: "card", thoughtId: thought.id };
@@ -80,7 +77,6 @@ export function Card({
         "thought",
         where === "board" ? "cloud" : "",
         hue ?? "",
-        rejected ? "is-rejected" : "",
         placed ? "is-placed" : "is-draggable",
         thought.kind === "combination" ? "is-combination" : "",
         known ? "is-known" : "",
@@ -97,7 +93,6 @@ export function Card({
           <Rich text={thought.title} />
         </span>
         {known && <span className="card-mark">✓ 分かる</span>}
-        {rejected && <span className="card-mark">いらないかも</span>}
         {used && <span className="card-mark">解答に使用</span>}
         {placed && <span className="card-mark">ボードにあります</span>}
         <span className="card-chevron" aria-hidden="true">
@@ -118,11 +113,6 @@ export function Card({
                 </span>
               ))}{" "}
               をくっつけた考え
-            </p>
-          )}
-          {rejected && (
-            <p className="rejected-note">
-              <Rich text={rejected} />
             </p>
           )}
           {thought.detail.trim() !== "" && (

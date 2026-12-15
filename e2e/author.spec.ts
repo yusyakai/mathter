@@ -113,7 +113,7 @@ test("模範の骨組みがなくても試せる。その問題では「配置�
   await expect(page.getByText("配置を確かめる")).toHaveCount(0);
 });
 
-test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出る。はじけるのは、辞書の提案を見て「はじけさせる」を押したものだけ", async ({ page }) => {
+test("着眼点を辞書のことばにひも付けると、手で書かなくても連想が出る。消せる理由は、辞書の提案を見て「この理由を使う」を押したものだけ使う", async ({ page }) => {
   await page.goto("/#/edit");
   await page.getByText("新しい問題を作る").click();
   await page.getByPlaceholder("例：文字を含む2次関数の最小値").fill("2次関数の最小値");
@@ -137,14 +137,19 @@ test("着眼点を辞書のことばにひも付けると、手で書かなく�
   await expect(s3.locator(".block").nth(1).locator("select").first()).toHaveValue("t-maxmin");
   const preview = s3.locator(".block").nth(1).locator(".lex-preview");
   await expect(preview).toContainText("微分");
-  // 辞書は「はじける提案」を出すだけ。押すと、その問題ではじけるようになり、理由を書きかえられる
+  // 辞書は消せる理由を提案するだけ（生徒に見せる理由と、作る人に見せる根拠）。押すと、その問題で使い、理由を書きかえられる
   const derivative = preview.locator('[data-entry="maxmin.derivative"]');
-  const proposal = derivative.locator(".lex-proposal", { hasText: "辞書の提案：「2次関数」を見つけるとはじける" });
-  await expect(proposal).toBeVisible();
-  await proposal.locator("button").click();
+  const proposal = derivative.locator(".lex-proposal", { hasText: "辞書の提案（きっかけ：「2次関数」）" });
+  await expect(proposal).toContainText("問題文に「2次関数」があるので");
+  await expect(proposal.locator(".lex-evidence")).toContainText("根拠：");
+  await proposal.getByRole("button", { name: "この理由を使う" }).click();
   await expect(proposal).toHaveCount(0);
-  const popped = derivative.locator(".lex-pop", { hasText: "「2次関数」を見つけるとはじける" });
-  await expect(popped.getByRole("textbox")).not.toHaveValue("");
+  const popped = derivative.locator(".lex-pop", { hasText: "消せる理由（きっかけ：「2次関数」）" });
+  await expect(popped.getByRole("textbox")).toHaveValue(/^問題文に「2次関数」があるので/);
+  // 解くのに使う辞書の連想には、残す理由を書ける
+  const square = s3.locator(".block").nth(0).locator('.lex-preview [data-entry="quadfn.complete-square"]');
+  await square.getByRole("button", { name: /残す理由を書く/ }).click();
+  await square.getByRole("textbox").fill("頂点が分かるので、最小値が求められる。");
   // 大きさは、その問題で変えられる
   await derivative.locator("select").selectOption("large");
   await expect(derivative.locator(".lex-chip")).toHaveClass(/is-large/);
@@ -154,9 +159,17 @@ test("着眼点を辞書のことばにひも付けると、手で書かなく�
   await expect(page.locator(".editor-bar")).toContainText("この問題は試せます");
   await page.locator(".editor-bar a.primary").click();
   await fragment(page, "f2").click();
-  await expect(page.locator('.stage [data-thought="L:f2:maxmin.derivative"]')).toBeVisible();
+  const bubble = page.locator('.stage [data-thought="L:f2:maxmin.derivative"]');
+  await expect(bubble).toBeVisible();
+  // ほかのことばを押しても消えない。生徒が消すと、作る人が使うと決めた理由が出る
   await fragment(page, "f1").click();
-  await expect(page.locator('[data-ghost="L:f2:maxmin.derivative"]')).toBeVisible();
+  await expect(bubble).toBeVisible();
+  await bubble.dblclick();
+  await expect(page.locator(".ghost-reason")).toContainText("問題文に「2次関数」があるので");
+  await page.locator(".ghost-reason").click();
+  await page.locator('.stage [data-thought="L:f1:quadfn.complete-square"]').dblclick();
+  await expect(page.locator(".ghost-reason")).toContainText("残しておこう");
+  await expect(page.locator(".ghost-reason")).toContainText("頂点が分かるので、最小値が求められる。");
 });
 
 test("長い連想には、直さなくてもよい注意が出る", async ({ page }) => {

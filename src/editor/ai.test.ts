@@ -21,6 +21,7 @@ describe("AIの下書き", () => {
         a.rejectedBy?.map((r) => [q.segments.find((x) => x.fragmentId === r.fragmentId)?.text, r.reason]),
       );
     expect(byText(made)).toEqual(byText(p));
+    expect(made.associations.map((a) => a.keepReason)).toEqual(p.associations.map((a) => a.keepReason));
     expect(made.skeleton.length).toBe(p.skeleton.length);
     // 辞書のことばのひも付けも戻る
     const termsOf = (q: typeof p) =>
@@ -70,6 +71,37 @@ describe("AIの下書き", () => {
     ]);
     expect(back.draft.skeleton[0].thoughts).toEqual(["a1"]);
     expect(back.draft.solution[0].fromThoughts).toEqual(["a1"]);
+  });
+
+  it("残す理由を読み込む。消せる理由と両方あれば、消せる理由だけにする", () => {
+    const back = fromAiDraft(
+      {
+        text: "2次関数の最小値を求めよ。",
+        marks: ["2次関数", "最小値"],
+        associations: [
+          { key: "A1", mark: "最小値", pattern: null, title: "平方完成", detail: "", keepReason: "頂点が分かるので使う。" },
+          {
+            key: "A2",
+            mark: "最小値",
+            pattern: null,
+            title: "微分",
+            detail: "",
+            keepReason: "使う",
+            rejectedBy: [{ mark: "2次関数", reason: "問題文に「2次関数」があるので、「平方完成」で考えられる。" }],
+          },
+        ],
+        skeleton: [["A1"]],
+        solution: [{ text: "平方完成する", marks: ["最小値"], thoughts: ["A1"] }],
+      },
+      "x",
+      patterns,
+    );
+    if (!("draft" in back)) throw new Error(back.error);
+    expect(back.draft.associations[0].keepReason).toBe("頂点が分かるので使う。");
+    expect(back.draft.associations[1].keepReason).toBeUndefined();
+    expect(back.draft.associations[1].rejectedBy).toEqual([
+      { fragmentId: "f1", reason: "問題文に「2次関数」があるので、「平方完成」で考えられる。" },
+    ]);
   });
 
   it("問題文がなければ読み込まない", () => {

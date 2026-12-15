@@ -14,7 +14,7 @@ import {
   turnOnJudge,
 } from "./helpers";
 
-test("連想辞書のページで、ことばごとの解き方と起こりやすさ、ほかのことばと一緒のときのはじける提案が見られる", async ({ page }) => {
+test("連想辞書のページで、ことばごとの解き方と起こりやすさ、ほかのことばと一緒のときの消せる理由の提案が見られる", async ({ page }) => {
   await page.goto("/#/edit");
   await page.getByRole("link", { name: "連想辞書" }).first().click();
   const diff = page.locator('.lex-term[data-term="t-maxmin"] .lex-entry').filter({ has: page.locator(".lex-chip", { hasText: "微分" }) });
@@ -50,7 +50,7 @@ test("最初は色が付かず、タップした所だけ色が付く。見る�
   await expect(page.locator(".fragment.is-found")).toHaveCount(1);
 });
 
-test("着眼点をタップすると連想がシャボン玉で浮かび、起こりにくいものは小さく、ほかの着眼点で「いらない」と分かるとはじける", async ({
+test("着眼点をタップすると連想がシャボン玉で浮かび、起こりにくいものは小さい。ほかのことばを押しても、シャボン玉は自動では消えない", async ({
   page,
 }) => {
   await page.goto("/#/p/quadratic-min");
@@ -62,7 +62,6 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、起�
   await expect(candidate(page, "L:f4:maxmin.no-extreme")).toHaveText("存在しないこともある");
   await expect(candidate(page, "a6")).toBeVisible();
 
-  // 思考ボードに置いたあとで「いらない」と分かった連想は、勝手には消さず、印を付ける
   await collect(page, "f4", "L:f4:maxmin.no-extreme");
   const center = async (id: string) => {
     const b = (await candidate(page, id).boundingBox())!;
@@ -70,28 +69,73 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、起�
   };
   const before = await center("a6");
   await fragment(page, "f1").click(); // 2次関数
-  await expect(diff).toHaveCount(0);
-  // 2次関数からの連想のうち、最小値を見つけた時点でいらない「解の公式」は、出てすぐはじける
-  await expect(candidate(page, "L:f1:quadfn.formula")).toHaveCount(0);
+  // 「2次関数」があると使わない連想も、自動では消えない（消すかどうかは、生徒が自分で判断する）
+  await expect(diff).toBeVisible();
+  await expect(candidate(page, "L:f1:quadfn.formula")).toBeVisible();
   await expect(candidate(page, "a1")).toHaveText("平方完成");
-  // 消えたことは文章では出さず、もとの場所にうすい跡が残る。ほかのシャボン玉は動かない（大きさが変わっても中心は同じ）
+  await expect(page.locator(".bubble.is-ghost")).toHaveCount(0);
   await expect(page.locator(".problem-panel .message")).toHaveCount(0);
-  await expect(page.locator('[data-ghost="L:f4:maxmin.derivative"]')).toBeVisible();
+  // ほかのシャボン玉は動かない
   expect(await center("a6")).toEqual(before);
+  // 思考ボードに置いた連想にも、印は付けない
+  await expect(board(page).locator('[data-thought="L:f4:maxmin.no-extreme"]')).not.toContainText("いらないかも");
+});
 
-  const cloud = board(page).locator('[data-thought="L:f4:maxmin.no-extreme"]');
-  await expect(cloud).toContainText("いらないかも");
-  await boardCard(page, "L:f4:maxmin.no-extreme").click();
-  await expect(cloud.locator(".rejected-note")).toContainText("「2次関数」があると");
-
-  // 跡をタップすると理由（問題文の例を数えた結果）が出て、ほかの所をタップすると閉じる
-  await page.locator('[data-ghost="L:f4:maxmin.derivative"]').click();
-  await expect(page.locator(".ghost-reason")).toContainText("「2次関数」があると、「平方完成」を使うことが多い");
+test("消した理由を確かめる：消すと、消せる理由が出て、きっかけの問題文のことばが光る。使う連想を消すと、残す理由が出る", async ({
+  page,
+}) => {
+  await page.goto("/#/p/quadratic-min");
+  await expect(page.getByRole("button", { name: "消した理由を確かめる：オン" })).toHaveAttribute("aria-pressed", "true");
+  await fragment(page, "f4").click(); // 最小値
+  await candidate(page, "L:f4:maxmin.derivative").dblclick();
+  const reason = page.locator(".ghost-reason");
+  await expect(reason).toContainText("消してOK");
+  await expect(reason).toContainText("問題文に「2次関数」があるので、「平方完成」で考えられる。");
+  // まだ押していなくても、きっかけのことば（2次関数）が光る
+  await expect(fragment(page, "f1")).toHaveClass(/is-highlighted/);
+  // 理由が いくつもあるときは、はじめは1つだけ。「ほかの理由」で開く
+  await reason.getByRole("button", { name: /ほかの理由/ }).click();
+  await expect(reason.locator(".verdict-text")).toHaveCount(2);
+  await expect(fragment(page, "f2")).toHaveClass(/is-highlighted/);
+  // ほかの所をタップすると閉じて、光も消える
   await page.locator(".problem-panel .guide").click();
-  await expect(page.locator(".ghost-reason")).toHaveCount(0);
+  await expect(reason).toHaveCount(0);
+  await expect(fragment(page, "f1")).not.toHaveClass(/is-highlighted/);
+  // 跡をタップすると、もう一度出る。吹き出しをタップしても閉じる
   await page.locator('[data-ghost="L:f4:maxmin.derivative"]').click();
-  await page.locator(".ghost-reason").click();
+  await expect(reason).toContainText("消してOK");
+  await reason.click();
+  await expect(reason).toHaveCount(0);
+
+  // 解答で使う連想を消すと、残す理由が出て、もどせる
+  const a6 = candidate(page, "a6");
+  await a6.dblclick();
+  await expect(reason).toContainText("残しておこう");
+  await expect(reason).toContainText("この問題を解くのに使う連想です。");
+  await reason.getByRole("button", { name: "もどす" }).click();
+  await expect(a6).toBeVisible();
+  await expect(reason).toHaveCount(0);
+});
+
+test("消した理由を確かめる：オフにすると、消しても理由は出ない（先生が説明しながら消すとき）", async ({ page }) => {
+  await page.goto("/#/p/quadratic-min");
+  const mode = page.getByRole("button", { name: /消した理由を確かめる/ });
+  await mode.click();
+  await expect(mode).toHaveText("消した理由を確かめる：オフ");
+  await fragment(page, "f4").click();
+  await candidate(page, "L:f4:maxmin.derivative").dblclick();
   await expect(page.locator(".ghost-reason")).toHaveCount(0);
+  await expect(fragment(page, "f1")).not.toHaveClass(/is-highlighted/);
+  // 跡をタップすると「もどす」だけが出る
+  await page.locator('[data-ghost="L:f4:maxmin.derivative"]').click();
+  await expect(page.locator(".ghost-reason")).toContainText("自分で消しました。");
+  await expect(page.locator(".ghost-reason")).not.toContainText("消してOK");
+  // 設定の画面でも同じ設定が見える
+  await page.goto("/#/settings");
+  await expect(page.getByLabel("消した理由を確かめる")).not.toBeChecked();
+  await page.getByLabel("消した理由を確かめる").check();
+  await page.goto("/#/p/quadratic-min");
+  await expect(page.getByRole("button", { name: "消した理由を確かめる：オン" })).toBeVisible();
 });
 
 test("いらないと思ったシャボン玉は、ダブルクリックで自分で消せる。跡からもどせて、消したことは開き直しても残る", async ({
@@ -113,9 +157,8 @@ test("いらないと思ったシャボン玉は、ダブルクリックで自�
   await a6.dblclick();
   await expect(a6).toHaveCount(0);
   const ghost = page.locator('[data-ghost="a6"]');
-  await expect(ghost).toHaveAttribute("data-self", "true");
-  // 跡をタップすると「もどす」が出て、もとの場所にもどる
-  await ghost.click();
+  await expect(ghost).toBeVisible();
+  // 消すとすぐに吹き出しが出て、「もどす」でもとの場所にもどる
   await page.locator(".ghost-reason").getByRole("button", { name: "もどす" }).click();
   await expect(a6).toBeVisible();
   expect(await center()).toEqual(before);
@@ -384,7 +427,7 @@ test("すべての内蔵の問題が、数式の誤りなく開ける", async ({
     for (let j = 0; j < fragments; j++) {
       await page.locator(".problem-text .fragment").nth(j).click();
     }
-    // はじけ終わったあと、シャボン玉が浮かんでいて、数式の誤りがない
+    // ことばをすべて押しても、シャボン玉は浮かんだまま（自動では消えない）で、数式の誤りがない
     // （説明とグラフの中身は、ロジックのテストで全問を検査している）
     await expect(page.locator(".bubble.is-popping")).toHaveCount(0);
     expect(await page.locator(".stage .bubble[data-thought]").count()).toBeGreaterThan(0);

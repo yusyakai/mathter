@@ -54,7 +54,7 @@ const label = (t: Term) => `「${t.label.replace(/\$/g, "")}」`;
 
 /**
  * ほかのことばと一緒のとき、この解き方を使う割合がどう変わるか（例から数えた事実）。
- * シャボン玉の大きさは変えない。ほとんど使わないものは「はじける提案」として、問題を作る画面に出る。
+ * シャボン玉の大きさは変えない。ほとんど使わないものは「消せる理由の提案」として、問題を作る画面に出る。
  */
 function Effects({ entry, lex }: { entry: LexEntry; lex: LexiconData }) {
   const effects = useMemo(() => entryEffects(entry, lex), [entry, lex]);
@@ -67,7 +67,7 @@ function Effects({ entry, lex }: { entry: LexEntry; lex: LexiconData }) {
       {grow.length > 0 && <li className="is-grow">{grow.map((x) => label(x.term)).join("")}と一緒だと、よく使う</li>}
       {shrink.length > 0 && <li className="is-shrink">{shrink.map((x) => label(x.term)).join("")}と一緒だと、あまり使わない</li>}
       {pop.length > 0 && (
-        <li className="is-pop">{pop.map((x) => label(x.term)).join("")}と一緒だと、ほとんど使わない（はじける提案）</li>
+        <li className="is-pop">{pop.map((x) => label(x.term)).join("")}と一緒だと、ほとんど使わない（消せる理由の提案）</li>
       )}
     </ul>
   );
@@ -348,7 +348,7 @@ export function LexiconPage() {
         よく出ることばごとに、思い浮かぶ解き方をまとめた辞書です。問題を作るとき、着眼点をここのことばにひも付けるだけで、連想のシャボン玉が自動で出ます。ことばは、問題文に書いてある言い方のまま（「並べる」「選ぶ」「接線」など）にしています。
       </p>
       <p className="guide">
-        起こりやすさは手で決めず、問題文の例（いま{lex.examples.length}問）から数えます。あることばが出てくる例のうち、その解き方を使った割合が大きいほど、シャボン玉は大きく出ます。この大きさはそのことばの一般的な大きさで、問題の中のほかのことばでは変わりません（問題を作る人が、問題ごとに変えられます）。ほかのことばと一緒だとほとんど使わない解き方は「はじける提案」になり、はじけさせるかどうかは問題を作る人が確かめて決めます。例を足すたびに計算し直します（生成AIが、たくさんの文章から、ことばどうしの近さを作るのと似た考え方です）。
+        起こりやすさは手で決めず、問題文の例（いま{lex.examples.length}問）から数えます。あることばが出てくる例のうち、その解き方を使った割合が大きいほど、シャボン玉は大きく出ます。この大きさはそのことばの一般的な大きさで、問題の中のほかのことばでは変わりません（問題を作る人が、問題ごとに変えられます）。ほかのことばと一緒だとほとんど使わない解き方には「消せる理由」を提案し、使うかどうかは問題を作る人が確かめて決めます（シャボン玉は、ことばを押しても自動では消えません。生徒が自分で消し、そのとき理由が出ます）。例を足すたびに計算し直します（生成AIが、たくさんの文章から、ことばどうしの近さを作るのと似た考え方です）。
       </p>
       {dev && <DevBar lex={lex} edited={!!draft} problems={problems} />}
       {dev && <ExamplesPanel lex={lex} onSave={saveDraft} />}

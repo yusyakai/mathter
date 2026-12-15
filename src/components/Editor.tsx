@@ -9,6 +9,7 @@ import {
   label,
   nextId,
   removeLexRejection,
+  setLexKeepReason,
   removeMark,
   removeThought,
   setLexSize,
@@ -63,7 +64,7 @@ export function Editor({ problem }: { problem: Problem }) {
   const { active: lex } = useDevState();
   const terms = lex.terms;
   const expanded = useMemo(() => expandProblem(built, lex), [built, lex]);
-  // 辞書の連想の出方（大きさの順・はじける提案）。辞書のことばは、着眼点にしなくても押せる
+  // 辞書の連想の出方（大きさの順・消せる理由の提案）。辞書のことばは、着眼点にしなくても押せる
   const spotted = useMemo(() => spotProblem(built, lex), [built, lex]);
   const plan = useMemo(() => planProblem(spotted, lex), [spotted, lex]);
   const list = useMemo(
@@ -83,6 +84,7 @@ export function Editor({ problem }: { problem: Problem }) {
       onAdd={(entry, at, reason) => update((d) => addLexRejection(d, entry, at, reason))}
       onReason={(entry, at, reason) => update((d) => editLexReason(d, entry, at, reason))}
       onRemove={(entry, at) => update((d) => removeLexRejection(d, entry, at))}
+      onKeep={(entry, reason) => update((d) => setLexKeepReason(d, entry, reason))}
     />
   );
   const autoWords = plan.filter((f) => isWordSpot(f.fragmentId));
@@ -227,8 +229,8 @@ export function Editor({ problem }: { problem: Problem }) {
 
       <Step number={3} title="着眼点ごとの連想">
         <p className="guide">
-          上から順に「見る順番」になります。着眼点が連想辞書のことば（「最小値」「2次関数」「並べる」など、問題文に書いてある言い方）にあたるときは、ことばを選ぶだけで、辞書の連想が自動で出ます（<a href="#/lexicon">連想辞書を見る</a>）。辞書の連想は、そのことばからの一般的な大きさで、大きい順に並びます。この問題で大きさを変えたいときは選んでください。辞書は、ほかの着眼点のことばがあるとほとんど使わない連想を「はじける提案」として出します。はじけるのは、「はじけさせる」を押したものだけです。辞書にない、この問題だけの連想は、ここに入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
-          思い浮かびやすいけれど実は使わない連想には、「消える着眼点」を付けられます（付けなくてもかまいません。正しい連想には付けません）。生徒がその着眼点を見つけると、シャボン玉がはじけて理由が出ます（例：「最小値」→「微分」は、「2次関数」を見つけると消える）。生徒は、シャボン玉をダブルクリック（スマホはダブルタップ）して自分で消すこともできます。
+          上から順に「見る順番」になります。着眼点が連想辞書のことば（「最小値」「2次関数」「並べる」など、問題文に書いてある言い方）にあたるときは、ことばを選ぶだけで、辞書の連想が自動で出ます（<a href="#/lexicon">連想辞書を見る</a>）。辞書の連想は、そのことばからの一般的な大きさで、大きい順に並びます。この問題で大きさを変えたいときは選んでください。辞書にない、この問題だけの連想は、ここに入れます（{MAX_ASSOCIATIONS}つまで）。連想はシャボン玉になって浮かぶので、単語や短い文にします。理由や使い方は「くわしい説明」に書きます。
+          シャボン玉は、ことばを押しても自動では消えません。いらないと思ったものを、生徒がダブルクリック（スマホはダブルタップ）して自分で消します。思い浮かびやすいけれど実は使わない連想には「消せる理由」を、解くのに使う連想には「残す理由」を書けます（どちらも書かなくてかまいません）。理由は、問題文のことばやほかの連想から判断できるように書きます（例：「最小値」→「微分」の消せる理由は、きっかけのことば「2次関数」、理由「問題文に「2次関数」があるので、「平方完成」で考えられる。「微分」は使わなくてよい。」）。「消した理由を確かめる」を入れている生徒には、消したときにこの理由が出ます。辞書の連想には、辞書が消せる理由を提案します。使うのは「この理由を使う」を押したものだけです。
         </p>
         {draft.marks.length === 0 && <p className="guide">まだ着眼点がありません。2 で作ってください。</p>}
         {draft.marks.map((m, i) => {
@@ -391,12 +393,12 @@ export function Editor({ problem }: { problem: Problem }) {
                         return (
                           <div key={ri} className="pair">
                             <label className="field">
-                              <span className="field-label">この着眼点を見つけたら、はじけて消える</span>
+                              <span className="field-label">きっかけのことば（これがあるので、この連想は使わない）</span>
                               <select
                                 value={r.fragmentId}
                                 onChange={(e) => setRejection({ fragmentId: e.target.value })}
                               >
-                                <option value="">選ばない（消えない）</option>
+                                <option value="">選んでください</option>
                                 {draft.marks
                                   .filter((x) => x.id !== m.id)
                                   .map((x) => (
@@ -407,9 +409,10 @@ export function Editor({ problem }: { problem: Problem }) {
                               </select>
                             </label>
                             <TextField
-                              label="消える理由（はじけたあとに出る）"
+                              label="消せる理由（生徒がこのシャボン玉を消したときに出る）"
+                              rows={2}
                               value={r.reason}
-                              placeholder="例：2次関数なら、微分しなくても平方完成で頂点が分かる。"
+                              placeholder="例：問題文に「2次関数」があるので、「平方完成」で考えられる。「微分」は使わなくてよい。"
                               onChange={(reason) => setRejection({ reason })}
                             />
                             <span className="row-buttons">
@@ -420,23 +423,46 @@ export function Editor({ problem }: { problem: Problem }) {
                                   set({ rejectedBy: rest.length > 0 ? rest : undefined });
                                 }}
                               >
-                                消える着眼点を外す
+                                この理由を外す
                               </button>
                             </span>
                           </div>
                         );
                       })}
-                      {draft.marks.length > 1 && (
-                        <button
-                          type="button"
-                          className="add-button"
-                          onClick={() =>
-                            set({ rejectedBy: [...(a.rejectedBy ?? []), { fragmentId: "", reason: "" }] })
-                          }
-                        >
-                          ＋ 消える着眼点を付ける（使わない連想のときだけ）
-                        </button>
+                      {a.keepReason !== undefined && (
+                        <div className="pair">
+                          <TextField
+                            label="残す理由（解くのに使う連想。生徒がこのシャボン玉を消したときに出る）"
+                            rows={2}
+                            value={a.keepReason}
+                            placeholder="例：問題文に「2次関数」と「最小値」があるので、頂点が分かる平方完成を使う。"
+                            onChange={(keepReason) => set({ keepReason })}
+                          />
+                          <span className="row-buttons">
+                            <button type="button" onClick={() => set({ keepReason: undefined })}>
+                              残す理由を外す
+                            </button>
+                          </span>
+                        </div>
                       )}
+                      <span className="reason-buttons">
+                        {draft.marks.length > 1 && a.keepReason === undefined && (
+                          <button
+                            type="button"
+                            className="add-button"
+                            onClick={() =>
+                              set({ rejectedBy: [...(a.rejectedBy ?? []), { fragmentId: "", reason: "" }] })
+                            }
+                          >
+                            ＋ 消せる理由を書く（使わない連想のとき）
+                          </button>
+                        )}
+                        {a.keepReason === undefined && !(a.rejectedBy ?? []).some((r) => r.fragmentId !== "") && (
+                          <button type="button" className="add-button" onClick={() => set({ keepReason: "" })}>
+                            ＋ 残す理由を書く（解くのに使う連想のとき）
+                          </button>
+                        )}
+                      </span>
                     </div>
                     <RowButtons onDelete={() => update((d) => removeThought(d, a.id))} />
                   </div>

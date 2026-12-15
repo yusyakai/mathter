@@ -9,7 +9,11 @@ import {
   fromProblem,
   isPlayable,
   issues,
+  addLexRejection,
+  removeLexRejection,
   removeMark,
+  setLexKeepReason,
+  setLexSize,
   snapSelection,
   toProblem,
 } from "./draft";
@@ -117,24 +121,35 @@ describe("直すことの一覧", () => {
   });
 });
 
-describe("消える着眼点は付けなくてよい", () => {
+describe("消せる理由・残す理由は書かなくてよい", () => {
   const base = fromProblem(problems.find((p) => p.id === "quadratic-min")!);
-  // 模範解答で使う連想に、消える着眼点の行を付けかけた（まだ選んでいない）
+  // 模範解答で使う連想に、消せる理由の行を付けかけた（まだきっかけのことばを選んでいない）
   const used = base.solution.flatMap((s) => s.fromThoughts).find((id) => base.associations.some((a) => a.id === id))!;
   const started = {
     ...base,
     associations: base.associations.map((a) => (a.id === used ? { ...a, rejectedBy: [{ fragmentId: "", reason: "" }] } : a)),
   };
-  it("選んでいない行があっても、試せなくならない", () => {
+  const other = base.marks.find((m) => m.id !== base.associations.find((a) => a.id === used)!.fragmentId)!;
+  it("きっかけのことばを選んでいない行があっても、試せなくならない", () => {
     expect(issues(started).filter((x) => x.blocking)).toEqual([]);
     expect(isPlayable(toProblem(started))).toBe(true);
   });
-  it("選んでいない行は、問題データに入れない（消えない連想になる）", () => {
+  it("選んでいない行は、問題データに入れない", () => {
     const a = toProblem(started).associations.find((x) => x.id === used)!;
     expect(a.rejectedBy).toBeUndefined();
   });
-  it("消える着眼点を選んだら、理由は入れる", () => {
-    const other = base.marks.find((m) => m.id !== started.associations.find((a) => a.id === used)!.fragmentId)!;
+  it("理由を書いたのに、きっかけのことばを選んでいなければ知らせる（止めはしない）", () => {
+    const written = {
+      ...started,
+      associations: started.associations.map((a) =>
+        a.id === used ? { ...a, rejectedBy: [{ fragmentId: "", reason: "使わない" }] } : a,
+      ),
+    };
+    const list = issues(written).filter((x) => x.message.includes("きっかけのことばを選んで"));
+    expect(list).toHaveLength(1);
+    expect(list[0].blocking).toBe(false);
+  });
+  it("きっかけのことばを選んだら、理由は入れる", () => {
     const chosen = {
       ...started,
       associations: started.associations.map((a) =>
@@ -142,6 +157,52 @@ describe("消える着眼点は付けなくてよい", () => {
       ),
     };
     const messages = issues(chosen).filter((x) => x.blocking).map((x) => x.message);
-    expect(messages.some((m) => m.includes("消える理由を入れてください"))).toBe(true);
+    expect(messages.some((m) => m.includes("消せる理由を入れてください"))).toBe(true);
+  });
+  it("解答で使う連想には、消せる理由を書けない（残す理由なら書ける）", () => {
+    const chosen = {
+      ...started,
+      associations: started.associations.map((a) =>
+        a.id === used ? { ...a, rejectedBy: [{ fragmentId: other.id, reason: "使わない" }] } : a,
+      ),
+    };
+    expect(issues(chosen).some((x) => x.blocking && x.message.includes("消せる理由が書いてある"))).toBe(true);
+    const keep = {
+      ...base,
+      associations: base.associations.map((a) => (a.id === used ? { ...a, keepReason: "頂点が分かるので使う。" } : a)),
+    };
+    expect(issues(keep).filter((x) => x.blocking)).toEqual([]);
+    expect(toProblem(keep).associations.find((x) => x.id === used)!.keepReason).toBe("頂点が分かるので使う。");
+  });
+  it("空の残す理由は、問題データに入れない（欄を開いただけ）", () => {
+    const opened = { ...base, associations: base.associations.map((a) => (a.id === used ? { ...a, keepReason: "" } : a)) };
+    expect(toProblem(opened).associations.find((x) => x.id === used)!).not.toHaveProperty("keepReason");
+  });
+  it("消せる理由と残す理由の両方は書けない", () => {
+    const x5 = base.associations.find((a) => a.rejectedBy?.length)!;
+    const both = { ...base, associations: base.associations.map((a) => (a.id === x5.id ? { ...a, keepReason: "使う" } : a)) };
+    expect(issues(both).some((x) => x.blocking && x.message.includes("両方"))).toBe(true);
+  });
+});
+
+describe("辞書の連想の、この問題での設定", () => {
+  const base = emptyDraft("x");
+  it("残す理由は、書きかけ（空）のあいだも欄を開いておき、問題データには書いたものだけ入れる", () => {
+    const opened = setLexKeepReason(base, "arrange.perm", "");
+    expect(opened.lexSettings).toEqual([{ entry: "arrange.perm", keepReason: "" }]);
+    expect(toProblem(opened).lexSettings).toBeUndefined();
+    const written = setLexKeepReason(opened, "arrange.perm", "並べるので順列で数える。");
+    expect(toProblem(written).lexSettings).toEqual([{ entry: "arrange.perm", keepReason: "並べるので順列で数える。" }]);
+    // 外すと、設定ごとなくなる
+    expect(setLexKeepReason(written, "arrange.perm", undefined).lexSettings).toEqual([]);
+  });
+  it("消せる理由を外しても、大きさと残す理由の設定は残る", () => {
+    let d = setLexSize(base, "ways.comb", "small");
+    d = addLexRejection(d, "ways.comb", "w:t-arrange", "並べるので順列");
+    expect(d.lexSettings).toEqual([
+      { entry: "ways.comb", size: "small", rejectedBy: [{ fragmentId: "w:t-arrange", reason: "並べるので順列" }] },
+    ]);
+    d = removeLexRejection(d, "ways.comb", "w:t-arrange");
+    expect(d.lexSettings).toEqual([{ entry: "ways.comb", size: "small" }]);
   });
 });

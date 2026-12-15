@@ -37,7 +37,7 @@ export interface Draft {
   combinations: Combination[];
   skeleton: SkeletonStep[];
   solution: SolutionStep[];
-  /** 辞書から出る連想の、この問題での設定（大きさ・はじける着眼点） */
+  /** 辞書から出る連想の、この問題での設定（大きさ・消せる理由・残す理由） */
   lexSettings: LexSetting[];
 }
 
@@ -57,15 +57,22 @@ export function emptyDraft(id: string): Draft {
 }
 
 /**
- * 消える着眼点は付けなくてよい。付けかけて選んでいないもの（空の行）は、問題データに入れない
- * （正しい連想を足したときに、消える着眼点を選ばされないように）。
+ * 消せる理由・残す理由は書かなくてよい。書きかけてきっかけのことばを選んでいない消せる理由（空の行）や、
+ * 空の残す理由は、問題データに入れない（正しい連想を足したときに、理由を書かされないように）。
  */
-function withChosenRejections(a: Association): Association {
-  if (!a.rejectedBy) return a;
-  const chosen = a.rejectedBy.filter((r) => r.fragmentId !== "");
-  if (chosen.length === a.rejectedBy.length) return a;
-  const { rejectedBy: _, ...rest } = a;
-  return chosen.length > 0 ? { ...rest, rejectedBy: chosen } : rest;
+function withWrittenReasons(a: Association): Association {
+  const chosen = a.rejectedBy?.filter((r) => r.fragmentId !== "") ?? [];
+  const keep = a.keepReason?.trim() ? a.keepReason : undefined;
+  if (chosen.length === (a.rejectedBy?.length ?? 0) && keep === a.keepReason) return a;
+  const { rejectedBy: _, keepReason: __, ...rest } = a;
+  return { ...rest, ...(chosen.length > 0 ? { rejectedBy: chosen } : {}), ...(keep ? { keepReason: keep } : {}) };
+}
+
+/** 辞書の連想の設定から、空の残す理由を除く（書きかけの欄を開いたままにするため、下書きでは空も持つ）。 */
+function withWrittenKeep(s: LexSetting): LexSetting[] {
+  if (s.keepReason === undefined || s.keepReason.trim() !== "") return [s];
+  const { keepReason: _, ...rest } = s;
+  return rest.size || rest.rejectedBy?.length ? [rest] : [];
 }
 
 export function toProblem(d: Draft): Problem {
@@ -83,11 +90,14 @@ export function toProblem(d: Draft): Problem {
     unit: d.unit,
     segments,
     fragments: d.marks.map((m, i) => ({ id: m.id, priority: i + 1, ...(m.term ? { term: m.term } : {}) })),
-    associations: d.associations.map(withChosenRejections),
+    associations: d.associations.map(withWrittenReasons),
     combinations: d.combinations,
     skeleton: d.skeleton,
     solution: d.solution,
-    ...(d.lexSettings.length > 0 ? { lexSettings: d.lexSettings } : {}),
+    ...(() => {
+      const lexSettings = d.lexSettings.flatMap(withWrittenKeep);
+      return lexSettings.length > 0 ? { lexSettings } : {};
+    })(),
   };
 }
 
@@ -181,7 +191,7 @@ export function removeMark(d: Draft, id: string): Draft {
   let next: Draft = {
     ...d,
     marks: d.marks.filter((m) => m.id !== id),
-    // この着眼点で消える、としていた連想からも外す
+    // この着眼点をきっかけにした、消せる理由も外す
     associations: d.associations.map((a) =>
       a.rejectedBy?.some((r) => r.fragmentId === id)
         ? { ...a, rejectedBy: a.rejectedBy.filter((r) => r.fragmentId !== id) }
@@ -191,12 +201,13 @@ export function removeMark(d: Draft, id: string): Draft {
       ...s,
       fromFragments: s.fromFragments.filter((f) => f !== id),
     })),
-    // 辞書の連想を、この着眼点ではじけさせる設定も外す（辞書のことばの所は w:ことばのid で書くので残る）
+    // 辞書の連想の、この着眼点をきっかけにした消せる理由も外す（辞書のことばの所は w:ことばのid で書くので残る）
     lexSettings: d.lexSettings.flatMap((s) => {
       if (!s.rejectedBy?.some((r) => r.fragmentId === id)) return [s];
       const rest = s.rejectedBy.filter((r) => r.fragmentId !== id);
       if (rest.length > 0) return [{ ...s, rejectedBy: rest }];
-      return s.size ? [{ entry: s.entry, size: s.size }] : [];
+      const { rejectedBy: _, ...other } = s;
+      return other.size || other.keepReason !== undefined ? [other] : [];
     }),
   };
   for (const a of d.associations.filter((x) => x.fragmentId === id)) {
@@ -205,7 +216,7 @@ export function removeMark(d: Draft, id: string): Draft {
   return next;
 }
 
-/** 辞書の連想の設定を1つ書きかえる（大きさもはじける着眼点もなくなった設定は消す）。 */
+/** 辞書の連想の設定を1つ書きかえる（大きさも理由もなくなった設定は消す）。 */
 function withSetting(d: Draft, entry: string, fn: (s: LexSetting) => LexSetting): Draft {
   const at = d.lexSettings.findIndex((s) => s.entry === entry);
   const next = fn(at >= 0 ? d.lexSettings[at] : { entry });
@@ -213,8 +224,10 @@ function withSetting(d: Draft, entry: string, fn: (s: LexSetting) => LexSetting)
     entry,
     ...(next.size ? { size: next.size } : {}),
     ...(next.rejectedBy?.length ? { rejectedBy: next.rejectedBy } : {}),
+    // 残す理由は、書きかけ（空）でも欄を開いておくために持つ
+    ...(next.keepReason !== undefined ? { keepReason: next.keepReason } : {}),
   };
-  const empty = !clean.size && !clean.rejectedBy;
+  const empty = !clean.size && !clean.rejectedBy && clean.keepReason === undefined;
   if (at < 0) return empty ? d : { ...d, lexSettings: [...d.lexSettings, clean] };
   return {
     ...d,
@@ -227,7 +240,7 @@ export function setLexSize(d: Draft, entry: string, size: BubbleSize | undefined
   return withSetting(d, entry, (s) => ({ ...s, size }));
 }
 
-/** 辞書の連想を、ある着眼点を見つけるとはじけるようにする（fragmentId は settingFragmentId で作った書き方）。 */
+/** 辞書の連想に、消せる理由を書く（fragmentId は、きっかけのことば。settingFragmentId で作った書き方）。 */
 export function addLexRejection(d: Draft, entry: string, fragmentId: string, reason: string): Draft {
   return withSetting(d, entry, (s) => ({
     ...s,
@@ -235,7 +248,7 @@ export function addLexRejection(d: Draft, entry: string, fragmentId: string, rea
   }));
 }
 
-/** はじける理由を書きかえる。 */
+/** 消せる理由を書きかえる。 */
 export function editLexReason(d: Draft, entry: string, fragmentId: string, reason: string): Draft {
   return withSetting(d, entry, (s) => ({
     ...s,
@@ -243,9 +256,14 @@ export function editLexReason(d: Draft, entry: string, fragmentId: string, reaso
   }));
 }
 
-/** はじけないようにもどす。 */
+/** 消せる理由を外す。 */
 export function removeLexRejection(d: Draft, entry: string, fragmentId: string): Draft {
   return withSetting(d, entry, (s) => ({ ...s, rejectedBy: (s.rejectedBy ?? []).filter((r) => r.fragmentId !== fragmentId) }));
+}
+
+/** 辞書の連想に、残す理由を書く（undefined なら外す。空の文字は、書きかけとして欄を開いておく）。 */
+export function setLexKeepReason(d: Draft, entry: string, keepReason: string | undefined): Draft {
+  return withSetting(d, entry, (s) => ({ ...s, keepReason }));
 }
 
 /**
@@ -388,14 +406,27 @@ export function issues(d: Draft): Issue[] {
     for (const a of mine) {
       if (a.title.trim() === "") add("marks", `着眼点「${markText(m.id)}」に、一言が空の連想があります。`);
       for (const r of a.rejectedBy ?? []) {
-        // 選んでいない行は、消えない連想として扱う（付けなくてよい）
-        if (r.fragmentId === "") continue;
-        if (!d.marks.some((x) => x.id === r.fragmentId) || r.fragmentId === a.fragmentId) {
-          add("marks", `連想「${label(a.title)}」：消す着眼点を選んでください。`);
-        } else if (r.reason.trim() === "") {
-          add("marks", `連想「${label(a.title)}」：消える理由を入れてください（消えないようにするなら「消える着眼点を外す」を押します）。`);
+        // きっかけのことばを選んでいない行は、使わない（消せる理由は書かなくてよい）
+        if (r.fragmentId === "") {
+          if (r.reason.trim() !== "") {
+            add(
+              "marks",
+              `連想「${label(a.title)}」：消せる理由の、きっかけのことばを選んでください（選ばないと、この理由は使われません）。`,
+              false,
+            );
+          }
+          continue;
         }
-        checkMath("marks", `連想「${label(a.title)}」の消える理由`, r.reason);
+        if (!d.marks.some((x) => x.id === r.fragmentId) || r.fragmentId === a.fragmentId) {
+          add("marks", `連想「${label(a.title)}」：消せる理由の、きっかけのことばを選んでください。`);
+        } else if (r.reason.trim() === "") {
+          add("marks", `連想「${label(a.title)}」：消せる理由を入れてください（書かないなら「この理由を外す」を押します）。`);
+        }
+        checkMath("marks", `連想「${label(a.title)}」の消せる理由`, r.reason);
+      }
+      if (a.keepReason !== undefined) checkMath("marks", `連想「${label(a.title)}」の残す理由`, a.keepReason);
+      if (a.rejectedBy?.some((r) => r.fragmentId !== "") && a.keepReason?.trim()) {
+        add("marks", `連想「${label(a.title)}」：消せる理由と残す理由の両方が書いてあります。どちらか一方にしてください。`);
       }
       checkMath("marks", `連想「${label(a.title)}」`, `${a.title} ${a.detail}`);
       checkLength("marks", a.title);
@@ -476,7 +507,7 @@ export function issues(d: Draft): Issue[] {
   for (const id of new Set(usesFading)) {
     add(
       "combos",
-      `「${title(id)}」は、ほかの着眼点を見つけると消える連想なので、組み合わせ・骨組み・模範解答には使えません。`,
+      `「${title(id)}」には消せる理由が書いてあるので、組み合わせ・骨組み・模範解答には使えません（解くのに使う連想なら、消せる理由を外します）。`,
     );
   }
 

@@ -7,6 +7,11 @@ export interface Settings {
   partnerHint: boolean;
   /** 解答ボードの並びを、模範の骨組みとくらべて確かめる機能を使うか */
   judge: boolean;
+  /**
+   * 消した理由を確かめるか。入れていると、シャボン玉を消したときに、消せる理由（または残す理由）が出る。
+   * 先生が説明しながら消すときは切る
+   */
+  reasons: boolean;
 }
 
 export const FONT_SCALES: { value: number; name: string }[] = [
@@ -16,7 +21,7 @@ export const FONT_SCALES: { value: number; name: string }[] = [
 ];
 
 const KEY = "mathter:settings:v1";
-const DEFAULTS: Settings = { fontScale: 1, partnerHint: false, judge: false };
+const DEFAULTS: Settings = { fontScale: 1, partnerHint: false, judge: false, reasons: true };
 const listeners = new Set<() => void>();
 let cache: Settings | null = null;
 
@@ -28,6 +33,7 @@ function read(): Settings {
       fontScale: FONT_SCALES.some((f) => f.value === saved.fontScale) ? saved.fontScale! : 1,
       partnerHint: saved.partnerHint === true,
       judge: saved.judge === true,
+      reasons: saved.reasons !== false,
     };
   } catch {
     cache = DEFAULTS;

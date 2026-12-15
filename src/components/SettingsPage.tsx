@@ -36,6 +36,21 @@ export function SettingsPage({ onCleared }: { onCleared: () => void }) {
         </p>
       </section>
 
+      <h2 className="page-heading">シャボン玉</h2>
+      <section className="panel">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.reasons}
+            onChange={(e) => updateSettings({ reasons: e.target.checked })}
+          />
+          消した理由を確かめる
+        </label>
+        <p className="guide">
+          入れていると、いらないと思ったシャボン玉を消したときに、消せる理由（使う連想なら、残す理由）が出て、自分の考えとくらべられます。先生が説明しながら消すときは切ります。学習画面のボタンでも切りかえられます。
+        </p>
+      </section>
+
       <h2 className="page-heading">解答ボード</h2>
       <section className="panel">
         <label className="check">

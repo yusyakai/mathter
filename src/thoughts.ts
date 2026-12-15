@@ -1,5 +1,5 @@
 import { prepare } from "./graph/spec";
-import type { Association, Combination, Problem, Rejection, Thought } from "./types";
+import type { Association, Combination, Problem, Rejection, RichText, Thought } from "./types";
 
 export function allThoughts(problem: Problem): Map<string, Thought> {
   const map = new Map<string, Thought>();
@@ -68,12 +68,47 @@ export function sourcesOf(problem: Problem, id: string): string[] {
   return combo.from.flatMap((f) => [f, ...sourcesOf(problem, f)]);
 }
 
-/** 見つけた着眼点によって、いらないと分かった連想なら、その理由。 */
-export function rejectionOf(
-  association: Pick<Association, "rejectedBy">,
-  found: string[],
-): Rejection | undefined {
-  return association.rejectedBy?.find((r) => found.includes(r.fragmentId));
+/** 解答で使う考え（組み合わせのもと・骨組み・模範解答に出てくるもの）の id。 */
+export function neededThoughts(problem: Problem): Set<string> {
+  return new Set([
+    ...problem.combinations.flatMap((c) => c.from),
+    ...problem.skeleton.flatMap((k) => k.thoughts),
+    ...problem.solution.flatMap((s) => s.fromThoughts),
+  ]);
+}
+
+/**
+ * 学習者が消した連想を、消してよいか・残したほうがよいか（「消した理由を確かめる」で出す）。
+ * - delete：消してよい。reasons は消せる理由（きっかけのことばと理由）
+ * - keep：この問題を解くのに使う。reason は作る人が書いた残す理由（なければ決まった言い方で出す）
+ * - unused：模範解答では使わない（消せる理由は書かれていない）
+ * - unknown：分からない（理由が書かれておらず、模範解答とのつながりも分からない）
+ */
+export type Verdict =
+  | { kind: "delete"; reasons: Rejection[] }
+  | { kind: "keep"; reason?: RichText }
+  | { kind: "unused" }
+  | { kind: "unknown" };
+
+/**
+ * 消せる理由を、出す順に並べる。学習者が見つけた（押した）ことばがきっかけの理由を先にする
+ * （理由が いくつもあるときは、はじめは1つ目だけを出す）。
+ */
+export function orderReasons(reasons: Rejection[], found: string[]): Rejection[] {
+  return [...reasons.filter((r) => found.includes(r.fragmentId)), ...reasons.filter((r) => !found.includes(r.fragmentId))];
+}
+
+export function verdictOf(problem: Problem, id: string): Verdict {
+  const a = problem.associations.find((x) => x.id === id);
+  if (!a) return { kind: "unknown" };
+  if (a.rejectedBy?.length) return { kind: "delete", reasons: a.rejectedBy };
+  const needed = neededThoughts(problem);
+  const keep = a.keepReason?.trim();
+  if (keep || needed.has(id) || a.used) return { kind: "keep", ...(keep ? { reason: keep } : {}) };
+  // 辞書から足した連想は、問題文の例に「使う解き方」が書いてあるときだけ、使わないと言える
+  if (isLexId(id)) return a.used === false ? { kind: "unused" } : { kind: "unknown" };
+  // 手で書いた連想は、模範解答などに考えがつながっているときだけ、使わないと言える
+  return needed.size > 0 ? { kind: "unused" } : { kind: "unknown" };
 }
 
 /** 連想を出す着眼点（もとの着眼点と、同じ連想が思い浮かぶほかの着眼点）。 */
@@ -128,20 +163,17 @@ export function validateProblem(problem: Problem): string[] {
   for (const a of problem.associations) {
     if (!fragmentIds.has(a.fragmentId)) errors.push(`${a.id}: 着眼点 ${a.fragmentId} がない`);
     for (const r of a.rejectedBy ?? []) {
-      if (!fragmentIds.has(r.fragmentId)) errors.push(`${a.id}: 消す着眼点 ${r.fragmentId} がない`);
-      if (r.fragmentId === a.fragmentId) errors.push(`${a.id}: 自分の着眼点では消せない`);
-      if (r.reason.trim() === "") errors.push(`${a.id}: 消える理由がない`);
+      if (!fragmentIds.has(r.fragmentId)) errors.push(`${a.id}: 消せる理由のきっかけ ${r.fragmentId} がない`);
+      if (r.fragmentId === a.fragmentId) errors.push(`${a.id}: 自分の着眼点を、消せる理由のきっかけにはできない`);
+      if (r.reason.trim() === "") errors.push(`${a.id}: 消せる理由がない`);
     }
+    if (a.rejectedBy?.length && a.keepReason?.trim()) errors.push(`${a.id}: 消せる理由と残す理由の両方がある`);
   }
-  // 消える連想は、解答で使う考えのもとにしてはいけない（見つけると消えてしまうため）
-  const needed = new Set([
-    ...problem.combinations.flatMap((c) => c.from),
-    ...problem.skeleton.flatMap((k) => k.thoughts),
-    ...problem.solution.flatMap((s) => s.fromThoughts),
-  ]);
+  // 消せる理由を書いた連想は、解答で使う考えのもとにしてはいけない（消してよいと教えてしまうため）
+  const needed = neededThoughts(problem);
   for (const a of problem.associations) {
     if (a.rejectedBy?.length && needed.has(a.id)) {
-      errors.push(`${a.id}: 消える連想が、組み合わせ・骨組み・解答に使われている`);
+      errors.push(`${a.id}: 消せる理由を書いた連想が、組み合わせ・骨組み・解答に使われている`);
     }
   }
   const used = new Set<string>();

@@ -10,16 +10,15 @@ import {
 import { bubbleSize, fillLineHeight, groupLines, placeBubbles, stageHeight, type Placed, type Rect } from "../bubbleLayout";
 import { displayLength } from "../editor/draft";
 import { likelySize, type BubbleSize } from "../lexicon";
-import { shownAt } from "../thoughts";
-import type { Association, Problem, Rejection } from "../types";
+import { orderReasons, shownAt, verdictOf, type Verdict } from "../thoughts";
+import type { Association, Problem } from "../types";
 import type { DragData } from "./dnd";
 import { thoughtHueClass } from "./hues";
 import { Rich } from "./Rich";
 
+/** はじけている最中、または消したあとの跡になっている連想。 */
 export interface Popped {
   association: Association;
-  /** 作る人が決めたはじけ方（理由）。ないときは、学習者が自分で消したもの */
-  rejection?: Rejection;
 }
 
 interface StageProps {
@@ -30,13 +29,21 @@ interface StageProps {
   bubbles: Association[];
   /** はじけている最中の連想 */
   popping: Popped[];
-  /** はじけ終わった連想。もとの場所に、うすい跡を残す */
+  /** 学習者が消した連想。もとの場所に、点線の跡を残す */
   ghosts: Popped[];
   /** 最後にタップした着眼点。その連想は濃く、ほかは少しうすく */
   active: string | null;
   /** 着眼点ごとに、はじめて押した所（問題文の何番目の部分か）。同じことばが何か所にもあるとき、そこに浮かべる */
   where: Record<string, number>;
   known: (id: string) => boolean;
+  /** 消した理由を確かめるか（入れていれば、跡の吹き出しに理由を出す。切ってあれば「もどす」だけ） */
+  reasons: boolean;
+  /** 吹き出しを開いている跡（連想の id） */
+  opened: string | null;
+  onOpen: (id: string | null) => void;
+  /** 消せる理由が いくつもあるとき、すべて出しているか（はじめは1つだけ） */
+  allReasons: boolean;
+  onAllReasons: () => void;
   /** 学習者がシャボン玉をダブルクリック（ダブルタップ）して、自分で消す */
   onDismiss: (id: string) => void;
   /** 自分で消したシャボン玉を、跡からもどす */
@@ -59,6 +66,11 @@ export function BubbleStage({
   active,
   where,
   known,
+  reasons,
+  opened,
+  onOpen,
+  allReasons,
+  onAllReasons,
   onDismiss,
   onRestore,
   children,
@@ -73,7 +85,13 @@ export function BubbleStage({
     rem: number;
   } | null>(null);
   const [tick, setTick] = useState(0);
-  const [ghostOpen, setGhostOpen] = useState<string | null>(null);
+  /** 理由の吹き出しの高さ（上に出すか下に出すかを決めるのに使う） */
+  const popupRef = useRef<HTMLSpanElement | null>(null);
+  const [popupH, setPopupH] = useState(0);
+  useLayoutEffect(() => {
+    const h = popupRef.current?.offsetHeight ?? 0;
+    setPopupH((old) => (old === h ? old : h));
+  });
 
   // 場所を決めるシャボン玉：見つけた着眼点からの連想すべて（思考ボードにあるものも、場所はとっておく）
   const ids = problem.associations.filter((a) => shownAt(a, found) !== undefined).map((a) => a.id);
@@ -82,14 +100,14 @@ export function BubbleStage({
 
   // 理由の吹き出しは、ほかの所をタップしたら閉じる
   useEffect(() => {
-    if (!ghostOpen) return;
+    if (!opened) return;
     const close = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      if (!target?.closest(".ghost-reason, [data-ghost]")) setGhostOpen(null);
+      if (!target?.closest(".ghost-reason, [data-ghost]")) onOpen(null);
     };
     document.addEventListener("pointerdown", close);
     return () => document.removeEventListener("pointerdown", close);
-  }, [ghostOpen]);
+  }, [opened, onOpen]);
 
   // 幅や文字の大きさが変わったら、置き直す
   useEffect(() => {
@@ -221,62 +239,136 @@ export function BubbleStage({
         ) : null;
       })}
 
-      {[...ghostOf.values()].map(({ association: a, rejection }) => {
+      {[...ghostOf.values()].map(({ association: a }) => {
         const b = boxOf(a);
         if (!b) return null;
-        const p = b.box;
-        const open = ghostOpen === a.id;
-        const name = byId.get(a.id)?.title.replace(/\$/g, "") ?? "";
+        const name = a.title.replace(/\$/g, "");
         return (
-          <span key={`ghost-${a.id}`}>
-            <button
-              type="button"
-              data-ghost={a.id}
-              data-self={rejection ? undefined : "true"}
-              className={`bubble is-ghost is-${b.size} ${rejection ? "" : "is-self"} ${thoughtHueClass(problem, a.id, found)}`}
-              style={boxStyle(p)}
-              aria-expanded={open}
-              aria-label={rejection ? `消えた連想：${name}` : `自分で消した連想：${name}`}
-              onClick={() => setGhostOpen(open ? null : a.id)}
-            >
-              <span className="bubble-text">
-                <Rich text={a.title} />
-              </span>
-            </button>
-            {open && (
-              <span
-                className={`ghost-reason ${thoughtHueClass(problem, a.id, found)}`}
-                style={{
-                  left: Math.max(0, Math.min(p.x + p.w / 2 - 120, (layout?.width ?? 240) - 240)),
-                  // 問題文にかぶらないように、跡が問題文より上なら吹き出しも上に、下なら下に出す
-                  ...(layout && p.y + p.h <= Math.min(...layout.lines.map((l) => l.y))
-                    ? { top: p.y - 6, transform: "translateY(-100%)" }
-                    : { top: p.y + p.h + 6 }),
-                }}
-                role="status"
-                // 吹き出しをタップしても閉じる
-                onClick={() => setGhostOpen(null)}
-              >
-                {rejection ? (
-                  <Rich text={rejection.reason} />
-                ) : (
-                  <>
-                    自分で消しました。
-                    <button type="button" className="ghost-restore" onClick={() => onRestore(a.id)}>
-                      もどす
-                    </button>
-                  </>
-                )}
-              </span>
-            )}
-          </span>
+          <button
+            key={`ghost-${a.id}`}
+            type="button"
+            data-ghost={a.id}
+            className={`bubble is-ghost is-${b.size} ${thoughtHueClass(problem, a.id, found)}`}
+            style={boxStyle(b.box)}
+            aria-expanded={opened === a.id}
+            aria-label={`消した連想：${name}`}
+            onClick={() => onOpen(opened === a.id ? null : a.id)}
+          >
+            <span className="bubble-text">
+              <Rich text={a.title} />
+            </span>
+          </button>
         );
       })}
+
+      {(() => {
+        // 消したすぐあと（はじけている間）も、跡になってからも、同じ所に吹き出しを出す
+        const a = opened ? byId.get(opened) : undefined;
+        const b = a && (ghostOf.has(a.id) || popping.some((p) => p.association.id === a.id)) ? boxOf(a) : null;
+        if (!a || !b) return null;
+        const p = b.box;
+        // 問題文にかぶらないように、跡が問題文より上なら吹き出しも上に、下なら下に出す。
+        // 上に入りきらないとき（いちばん上の段の跡）は下に出す（問題文に少しかぶっても、切れて読めないよりよい）
+        const above = p.y - 6 - popupH;
+        const top = layout && p.y + p.h <= Math.min(...layout.lines.map((l) => l.y)) && above >= 0 ? above : p.y + p.h + 6;
+        return (
+          <span
+            ref={popupRef}
+            className={`ghost-reason ${thoughtHueClass(problem, a.id, found)}`}
+            style={{ left: Math.max(0, Math.min(p.x + p.w / 2 - 130, (layout?.width ?? 260) - 260)), top }}
+            role="status"
+            // 吹き出しをタップしても閉じる
+            onClick={() => onOpen(null)}
+          >
+            {reasons ? (
+              <VerdictView verdict={verdictOf(problem, a.id)} found={found} all={allReasons} onAll={onAllReasons} />
+            ) : (
+              <span className="verdict-text">自分で消しました。</span>
+            )}
+            <button
+              type="button"
+              className="ghost-restore"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRestore(a.id);
+              }}
+            >
+              もどす
+            </button>
+          </span>
+        );
+      })()}
     </div>
   );
 }
 
 const boxStyle = (p: Placed): CSSProperties => ({ left: p.x, top: p.y, width: p.w, height: p.h });
+
+/**
+ * 消した連想が、消してよいものだったか（消せる理由）、残したほうがよいものだったか（残す理由）。
+ * 理由は、問題文のことばやほかの連想から判断できる書き方で、作る人が書く。
+ */
+function VerdictView({
+  verdict,
+  found,
+  all,
+  onAll,
+}: {
+  verdict: Verdict;
+  /** 見つけた着眼点（そのことばがきっかけの理由を先に出す） */
+  found: string[];
+  /** 消せる理由をすべて出すか（はじめは1つだけ） */
+  all: boolean;
+  onAll: () => void;
+}) {
+  switch (verdict.kind) {
+    case "delete": {
+      const reasons = orderReasons(verdict.reasons, found);
+      const more = reasons.length - 1;
+      return (
+        <>
+          <span className="verdict-head is-delete">消してOK</span>
+          {reasons.slice(0, all ? undefined : 1).map((r) => (
+            <span key={r.fragmentId} className="verdict-text">
+              <Rich text={r.reason} />
+            </span>
+          ))}
+          {!all && more > 0 && (
+            <button
+              type="button"
+              className="verdict-more"
+              onClick={(e) => {
+                e.stopPropagation();
+                onAll();
+              }}
+            >
+              ほかの理由（{more}）
+            </button>
+          )}
+        </>
+      );
+    }
+    case "keep":
+      return (
+        <>
+          <span className="verdict-head is-keep">残しておこう</span>
+          <span className="verdict-text">
+            {verdict.reason ? <Rich text={verdict.reason} /> : "この問題を解くのに使う連想です。"}
+          </span>
+          <span className="verdict-text">もどして、使い方を考えてみよう。</span>
+        </>
+      );
+    case "unused":
+      return (
+        <>
+          <span className="verdict-head">消してもよい</span>
+          <span className="verdict-text">この問題の模範解答では使いません。なぜいらないか、考えてみよう。</span>
+        </>
+      );
+    case "unknown":
+      return <span className="verdict-text">この連想について、理由はまだ書かれていません。</span>;
+  }
+}
 
 /** シャボン玉の大きさごとの、文字と玉の倍率（起こりやすいものほど大きい）。 */
 const SCALE: Record<BubbleSize, number> = { small: 0.8, medium: 1, large: 1.25 };

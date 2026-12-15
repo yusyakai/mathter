@@ -51,8 +51,8 @@ export function exampleName(x: LexExample): string {
 }
 
 /**
- * 辞書を変えると、シャボン玉の出方（出る連想・大きさ）や、はじける提案が変わる問題
- * （はじけるのは問題に書いたものだけなので、辞書を変えても変わらない。提案が変わったら、作る人が見直す）。
+ * 辞書を変えると、シャボン玉の出方（出る連想・大きさ）や、消せる理由の提案が変わる問題
+ * （使う理由は問題に書いたものだけなので、辞書を変えても変わらない。提案が変わったら、作る人が見直す）。
  */
 export function affectedProblems(problems: Problem[], before: LexiconData, after: LexiconData): Problem[] {
   const look = (p: Problem, lex: LexiconData) => {
@@ -108,7 +108,7 @@ export function termUses(problems: Problem[], termId: string, lex: LexiconData, 
 const SIZE: Record<BubbleSize, string> = { small: "小さく", medium: "ふつうの大きさで", large: "大きく" };
 
 /**
- * 出方を、先生が読める文にする（大きさ、問題に書いたはじける着眼点、辞書のはじける提案のうち問題にまだ書いていないもの）。
+ * 出方を、先生が読める文にする（大きさ、問題に書いた消せる理由のきっかけ、辞書の消せる理由の提案のうち問題にまだ書いていないもの）。
  * fragmentId は、その連想を出すことばの着眼点。
  */
 export function outcomeText(outcome: EntryOutcome, problem: Problem, fragmentId?: string): string {
@@ -116,10 +116,12 @@ export function outcomeText(outcome: EntryOutcome, problem: Problem, fragmentId?
     case "shown": {
       const names = (rs: Rejection[]) => rs.map((r) => fragmentText(problem, r.fragmentId)).join("」「");
       const size = `${SIZE[likelySize(outcome.likely)]}出る${outcome.likely.size ? "（大きさは作る人が決めた）" : ""}`;
-      const popped = outcome.rejectedBy.length === 0 ? "" : `。「${names(outcome.rejectedBy)}」を見つけるとはじける`;
+      const popped = outcome.rejectedBy.length === 0 ? "" : `。「${names(outcome.rejectedBy)}」があるので消せる（消せる理由を書いた）`;
+      const keep = outcome.keepReason ? "。残す理由を書いた" : "";
       const open = outcome.suggested.filter((s) => !outcome.rejectedBy.some((r) => r.fragmentId === s.fragmentId));
-      const proposal = open.length === 0 ? "" : `。辞書の提案：「${names(open)}」を見つけるとはじける（問題にはまだ書いていない）`;
-      return `${size}${popped}${proposal}`;
+      const proposal =
+        open.length === 0 || outcome.keepReason ? "" : `。辞書の提案：「${names(open)}」があるので消せる（問題にはまだ書いていない）`;
+      return `${size}${popped}${keep}${proposal}`;
     }
     case "same": {
       // 辞書の連想どうしと、作る人が書いていない所（自動で押せるようにしたことば）では、同じ連想をまとめて出す

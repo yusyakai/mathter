@@ -150,7 +150,7 @@ describe("資料から辞書を作る道具", () => {
     const rival = { name: "AI", add, lex, check: checkAdditions(add, current, qs), score: predict(lex, casesOfAdditions(add)) };
     const now = currentLexicon(current);
     const report = compareReport(current.unit, qs, now, predict(now, []), [rival]);
-    const part = report.split("## 資料の問いでの出方")[1].split("## はじけ方")[0];
+    const part = report.split("## 資料の問いでの出方")[1].split("## 消せる理由の提案")[0];
     expect(part).toContain("### 共テ-R7本-1A-2-(2)");
     // 1問あたりの数のまとめ（AIは ✓ の割合も）
     expect(part).toMatch(/\| 今の辞書 \| [\d.]+ \| [\d.]+ \| [\d.]+ \| [\d.]+ \| — \| — \| — \| — \|$/m);
@@ -237,7 +237,7 @@ describe("資料から辞書を作る道具", () => {
     expect(errors).toContain("出してはいけないことば「○○高校」");
   });
 
-  it("予測テスト：使う解き方は大きく出て、使わない解き方は、ほかのことばではじける", () => {
+  it("予測テスト：使う解き方は大きく出て、使わない解き方は、ほかのことばで消せる理由の提案になる", () => {
     const add = additions({
       terms: [],
       methods: [],

@@ -159,7 +159,7 @@ export const sineLaw: Problem = {
       "rejectedBy": [
         {
           "fragmentId": "w:t-circumcircle",
-          "reason": "「外接円」があると、「円周角の定理」を使うことが多い（「角（$\\angle A$ など）」と「外接円」がある4問のうち3問）。「余弦定理」を使った問題はない。"
+          "reason": "問題文に「外接円」があるので、「正弦定理」で考えられる。「余弦定理」は使わなくてよい。"
         }
       ]
     },
@@ -168,7 +168,7 @@ export const sineLaw: Problem = {
       "rejectedBy": [
         {
           "fragmentId": "w:t-circumcircle",
-          "reason": "「外接円」があると、「円周角の定理」を使うことが多い（「角（$\\angle A$ など）」と「外接円」がある4問のうち3問）。「$180^\\circ-\\theta$ の三角比」を使った問題はない。"
+          "reason": "問題文に「外接円」があるので、「正弦定理」で考えられる。「$180^\\circ-\\theta$ の三角比」は使わなくてよい。"
         }
       ]
     },
@@ -177,7 +177,7 @@ export const sineLaw: Problem = {
       "rejectedBy": [
         {
           "fragmentId": "w:t-circumcircle",
-          "reason": "「外接円」があると、「円周角の定理」を使うことが多い（「角（$\\angle A$ など）」と「外接円」がある4問のうち3問）。「$\\dfrac12 ab\\sin C$」を使った問題はない。"
+          "reason": "問題文に「外接円」があるので、「正弦定理」で考えられる。「$\\dfrac12 ab\\sin C$」は使わなくてよい。"
         }
       ]
     }

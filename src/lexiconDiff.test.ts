@@ -48,7 +48,7 @@ describe("辞書のファイル", () => {
 });
 
 describe("問題での出方", () => {
-  it("出る（大きさ・はじける着眼点）と、問題に同じ連想があるので出ない、を見分ける", () => {
+  it("出る（大きさ・消せる理由）と、問題に同じ連想があるので出ない、を見分ける", () => {
     const problem = byId("quadratic-min");
     const plan = planProblem(problem, builtinLexicon);
     const maxmin = plan.find((f) => f.term.id === "t-maxmin")!;
@@ -56,7 +56,7 @@ describe("問題での出方", () => {
     expect(rejectors(outcome("maxmin.derivative"))).toContain("f1");
     // 問題に手で書いた「平方完成」（a1）と同じ
     expect(outcome("maxmin.complete-square")).toEqual({ kind: "same", as: "a1" });
-    expect(outcomeText(outcome("maxmin.derivative"), problem)).toMatch(/^小さく出る。.*「2次関数」.*を見つけるとはじける$/);
+    expect(outcomeText(outcome("maxmin.derivative"), problem)).toMatch(/^小さく出る。.*「2次関数」.*があるので消せる（消せる理由を書いた）$/);
     expect(outcomeText(outcome("maxmin.complete-square"), problem)).toBe("出ない（問題に同じ連想が書いてある）");
   });
 
@@ -68,7 +68,7 @@ describe("問題での出方", () => {
     expect(outcomeText(venn.outcome, problem, set.fragmentId)).toMatch(/^「.+」の連想と同じなので、まとめて出す/);
   });
 
-  it("問題文の例を足すと、変わった問題と、前の出方が分かる（はじける提案は変わるが、問題に書いたはじける設定は変わらない）", () => {
+  it("問題文の例を足すと、変わった問題と、前の出方が分かる（消せる理由の提案は変わるが、問題に書いた消せる理由は変わらない）", () => {
     const changed = withDerivativeExamples(4);
     expect(validateLexicon(changed)).toEqual([]);
     const ids = affectedProblems(problems, builtinLexicon, changed).map((p) => p.id);
@@ -76,10 +76,10 @@ describe("問題での出方", () => {
     expect(ids).not.toContain("trig-cosine-area");
     const use = termUses([byId("quadratic-min")], "t-maxmin", changed, builtinLexicon)[0];
     const diff = use.results.find((r) => r.entryId === "maxmin.derivative")!;
-    // 2次関数でも微分を使う例が増えたので、「2次関数」があっても、はじける提案にしなくなる
+    // 2次関数でも微分を使う例が増えたので、「2次関数」があっても、消せる理由を提案しなくなる
     expect(proposals(diff.before)).toContain("f1");
     expect(proposals(diff.outcome)).not.toContain("f1");
-    // 問題に書いたはじける設定は、辞書を変えても変わらない（提案が変わったので、作る人が見直す）
+    // 問題に書いた消せる理由は、辞書を変えても変わらない（提案が変わったので、作る人が見直す）
     expect(rejectors(diff.outcome)).toContain("f1");
   });
 

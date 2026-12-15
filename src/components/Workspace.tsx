@@ -23,17 +23,17 @@ import {
   type Snippet,
   type Target,
 } from "../answer";
-import { useSettings } from "../settings";
+import { updateSettings, useSettings } from "../settings";
 import { loadState, saveState, type Saved } from "../storage";
 import { useStudyTimer } from "../studyTime";
 import {
   allThoughts,
   cardContaining,
   findCombination,
-  rejectionOf,
+  orderReasons,
   shownAt,
   sourcesOf,
-  triggersOf,
+  verdictOf,
   visibleCards,
 } from "../thoughts";
 import type { Problem } from "../types";
@@ -97,6 +97,14 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const [dragging, setDragging] = useState<DragData | null>(null);
   /** はじけている最中のシャボン玉（少しのあいだだけ見せる） */
   const [popping, setPopping] = useState<Popped[]>([]);
+  /** 理由（または「もどす」）の吹き出しを開いている、消した連想 */
+  const [reasonOf, setReasonOf] = useState<string | null>(null);
+  /** 消せる理由が いくつもあるとき、すべて開いているか（はじめは1つだけ） */
+  const [allReasons, setAllReasons] = useState(false);
+  const openReason = (id: string | null) => {
+    setReasonOf(id);
+    setAllReasons(false);
+  };
   const [overAnswer, setOverAnswer] = useState(false);
   /** 運び始めたとき、画面に見えていなかったボード（画面の下に置き場所を出す） */
   const [hidden, setHidden] = useState<{ board: boolean; answer: boolean }>({ board: false, answer: false });
@@ -116,41 +124,36 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const toggleOpen = (id: string) =>
     setOpened((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
 
+  // ことばを押しても、シャボン玉は消さない（見る間もなく消えると、自分で判断する場面がなくなるため）。
+  // いらない連想は、学習者が自分で消す
   const selectFragment = (id: string, segment: number) => {
     setProblemMessage(null);
     setStepId(null);
     if (!found.includes(id)) {
-      // 新しく見つけた着眼点で「いらない」と分かった連想を、はじけさせる
-      const next = [...found, id];
-      const popped = problem.associations.flatMap((a) => {
-        const rejection = rejectionOf(a, next);
-        const wasFloating = shownAt(a, found) !== undefined && !rejectionOf(a, found);
-        const appearsNow = shownAt(a, found) === undefined && triggersOf(a).includes(id);
-        return rejection && !board.includes(a.id) && !dismissed.includes(a.id) && (wasFloating || appearsNow)
-          ? [{ association: a, rejection }]
-          : [];
-      });
-      setSaved((s) => ({ ...s, found: next }));
+      setSaved((s) => ({ ...s, found: [...s.found, id] }));
       setWhere((w) => ({ ...w, [id]: segment }));
       setFragment(id);
-      if (popped.length > 0) {
-        setPopping(popped);
-        window.setTimeout(() => setPopping([]), 900);
-      }
       return;
     }
     setFragment((f) => (f === id ? null : id));
   };
 
-  /** 学習者が、浮かんでいるシャボン玉を自分で消す（いらないと思った連想を、自分でしぼりこむ）。跡からもどせる。 */
+  /**
+   * 学習者が、浮かんでいるシャボン玉を自分で消す（いらないと思った連想を、自分でしぼりこむ）。跡からもどせる。
+   * 「消した理由を確かめる」を入れていれば、消せる理由（または残す理由）をすぐに出す。
+   */
   const dismiss = (id: string) => {
     const a = problem.associations.find((x) => x.id === id);
     if (!a || dismissed.includes(id)) return;
     setSaved((s) => ({ ...s, dismissed: [...s.dismissed, id] }));
     setPopping((p) => [...p, { association: a }]);
     window.setTimeout(() => setPopping((p) => p.filter((x) => x.association.id !== id)), 900);
+    openReason(settings.reasons ? id : null);
   };
-  const restore = (id: string) => setSaved((s) => ({ ...s, dismissed: s.dismissed.filter((x) => x !== id) }));
+  const restore = (id: string) => {
+    setSaved((s) => ({ ...s, dismissed: s.dismissed.filter((x) => x !== id) }));
+    openReason(null);
+  };
 
   /** まだ思考ボードにない連想なら、集める（型も「集めた」と記録する）。 */
   const withCollected = (current: string[], id: string): string[] => {
@@ -239,18 +242,21 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   };
 
   const step = showSolution ? problem.solution.find((s) => s.id === stepId) : undefined;
-  // 見つけた着眼点からの連想のうち、消えておらず（自分で消したものも除く）、思考ボードにもないものが、シャボン玉で浮かぶ
+  // 見つけた着眼点からの連想のうち、学習者が消しておらず、思考ボードにもないものが、シャボン玉で浮かぶ
   const bubbles = problem.associations.filter(
-    (a) => shownAt(a, found) !== undefined && !rejectionOf(a, found) && !dismissed.includes(a.id) && !board.includes(a.id),
+    (a) => shownAt(a, found) !== undefined && !dismissed.includes(a.id) && !board.includes(a.id),
   );
   const poppingIds = new Set(popping.map((p) => p.association.id));
-  // はじけ終わった連想は、もとの場所にうすい跡を残す（タップすると理由が出る。自分で消したものは、もどせる）
-  const ghosts: Popped[] = problem.associations.flatMap((a) => {
-    if (shownAt(a, found) === undefined || poppingIds.has(a.id) || board.includes(a.id)) return [];
-    const rejection = rejectionOf(a, found);
-    if (rejection) return [{ association: a, rejection }];
-    return dismissed.includes(a.id) ? [{ association: a }] : [];
-  });
+  // 消した連想は、もとの場所に点線の跡を残す（タップすると、理由ともどすボタンが出る）
+  const ghosts: Popped[] = problem.associations.flatMap((a) =>
+    shownAt(a, found) !== undefined && !poppingIds.has(a.id) && !board.includes(a.id) && dismissed.includes(a.id)
+      ? [{ association: a }]
+      : [],
+  );
+  // 消せる理由を出している間は、そのきっかけになった問題文のことばを光らせる
+  const verdict = settings.reasons && reasonOf ? verdictOf(problem, reasonOf) : null;
+  const shownReasons = verdict?.kind === "delete" ? orderReasons(verdict.reasons, found).slice(0, allReasons ? undefined : 1) : [];
+  const clues = shownReasons.map((r) => r.fragmentId);
 
   const cards = visibleCards(problem, board);
   const used = new Set(rows.flat().flatMap((s) => s.thoughtId ?? []));
@@ -363,6 +369,11 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             ghosts={ghosts}
             active={fragment}
             known={isKnown}
+            reasons={settings.reasons}
+            opened={reasonOf}
+            onOpen={openReason}
+            allReasons={allReasons}
+            onAllReasons={() => setAllReasons(true)}
             onDismiss={dismiss}
             onRestore={restore}
           >
@@ -371,7 +382,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
               found={found}
               showOrder={showOrder}
               active={fragment}
-              highlighted={step?.fromFragments ?? []}
+              highlighted={[...(step?.fromFragments ?? []), ...clues]}
               onSelect={selectFragment}
               onMiss={() =>
                 setProblemMessage("そこからは、特に連想するものはありません。ほかの部分を見てみましょう。")
@@ -383,7 +394,9 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             {showOrder
               ? "丸数字は、見る順番の目安です。"
               : found.length > 0
-                ? "ほかのことばもタップすると、連想が増えたり、いらない連想がはじけたりします。使えそうなシャボン玉を、思考ボードへ運びます。"
+                ? `ほかのことばもタップすると、連想が増えます。使えそうなシャボン玉は思考ボードへ運び、いらないと思ったシャボン玉はダブルクリック（スマホはダブルタップ）で消します。${
+                    settings.reasons ? "消すと理由が出るので、自分の考えとくらべてみよう。" : ""
+                  }`
                 : "気になることばをタップすると、そのまわりに連想がシャボン玉になって浮かびます。"}
           </p>
           {problemMessage && (
@@ -391,14 +404,29 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
               {problemMessage}
             </p>
           )}
-          <button
-            type="button"
-            className="hint-button"
-            aria-pressed={showOrder}
-            onClick={() => setShowOrder((v) => !v)}
-          >
-            {showOrder ? "見る順番をかくす" : "見る順番を表示"}
-          </button>
+          <div className="problem-tools">
+            <button
+              type="button"
+              className="hint-button"
+              aria-pressed={showOrder}
+              onClick={() => setShowOrder((v) => !v)}
+            >
+              {showOrder ? "見る順番をかくす" : "見る順番を表示"}
+            </button>
+            {/* 先生が説明しながら消すときは切る（設定の画面でも切りかえられる） */}
+            <button
+              type="button"
+              className="hint-button mode-switch"
+              aria-pressed={settings.reasons}
+              title="入れていると、シャボン玉を消したときに理由が出ます"
+              onClick={() => {
+                updateSettings({ reasons: !settings.reasons });
+                openReason(null);
+              }}
+            >
+              消した理由を確かめる：{settings.reasons ? "オン" : "オフ"}
+            </button>
+          </div>
 
         </section>
 
@@ -427,7 +455,6 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
                     thought={t}
                     where="board"
                     hue={thoughtHueClass(problem, id, found)}
-                    rejected={t.kind === "association" ? rejectionOf(t, found)?.reason : undefined}
                     known={isKnown(id)}
                     onToggleKnown={toggleKnownOf(id)}
                     partner={partners.includes(id)}

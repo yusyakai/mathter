@@ -27,7 +27,7 @@ import {
   validateLexicon,
   wordSpans,
 } from "./lexicon";
-import { isLexId, rejectionOf, shownAt, triggersOf, validateProblem } from "./thoughts";
+import { isLexId, shownAt, triggersOf, validateProblem, verdictOf } from "./thoughts";
 import type { Association, LexiconData, Problem } from "./types";
 
 const byId = (id: string) => problems.find((p) => p.id === id)!;
@@ -189,26 +189,53 @@ describe("近さは、問題文の例から数える", () => {
     expect(likelySize(find(expandProblem(raw, lex), lexId("f1", "choose.perm")).likely)).toBe("large");
   });
 
-  it("「並べる」があると、「何通り」からの組合せは、はじける提案になる（理由は、数えた例から作る）。問題に書いたときだけ、はじける", () => {
+  it("「並べる」があると、「何通り」からの組合せに、消せる理由を提案する。問題に書いたときだけ使う", () => {
     const raw = trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]);
     const result = planProblem(raw, lex)
       .find((f) => f.fragmentId === "f2")!
       .results.find((r) => r.entry.id === "ways.comb")!;
     if (result.outcome.kind !== "shown") throw new Error("組合せが出ない");
-    const reason = result.outcome.suggested.find((x) => x.fragmentId === "f1")?.reason ?? "";
-    expect(reason).toContain("「並べる」があると");
-    expect(reason).toMatch(/\d+問/);
-    expect(reason).toContain("「組合せ");
+    const suggestion = result.outcome.suggested.find((x) => x.fragmentId === "f1")!;
+    // 生徒に見せる理由は、問題文のことばとほかの連想で書く（数えた例の数は書かない）
+    expect(suggestion.reason).toMatch(/^問題文に「並べる」があ/);
+    expect(suggestion.reason).toContain("「組合せ");
+    expect(suggestion.reason).not.toMatch(/\d+問/);
+    // 数えた例は、作る人に見せる根拠に書く
+    expect(suggestion.evidence).toMatch(/「何通り」と「並べる」がある\d+問/);
     expect(result.outcome.rejectedBy).toEqual([]);
     expect(find(expandProblem(raw, lex), lexId("f2", "ways.comb")).rejectedBy).toBeUndefined();
-    // 作る人が確かめて書くと、はじける
+    // 作る人が確かめて書くと、消せる理由として使う（きっかけは、作る人が書いた着眼点にあたる）
     const set = { ...raw, lexSettings: [{ entry: "ways.comb", rejectedBy: [{ fragmentId: "w:t-arrange", reason: "並べるので順列" }] }] };
-    const comb = find(expandProblem(set, lex), lexId("f2", "ways.comb"));
-    expect(rejectionOf(comb, ["f2"])).toBeUndefined();
-    expect(rejectionOf(comb, ["f2", "f1"])?.reason).toBe("並べるので順列");
+    const out = expandProblem(set, lex);
+    expect(find(out, lexId("f2", "ways.comb")).rejectedBy).toEqual([{ fragmentId: "f1", reason: "並べるので順列" }]);
+    expect(verdictOf(out, lexId("f2", "ways.comb")).kind).toBe("delete");
   });
 
-  it("辞書だけでは、はじけない（内蔵の問題も、設定を外すと、はじける連想がなくなる）", () => {
+  it("作る人は、辞書の連想に残す理由を書ける。消せる理由と両方は書けない", () => {
+    const raw = { ...trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]), lexSettings: [{ entry: "arrange.perm", keepReason: "並べるので順列で数える。" }] };
+    const out = expandProblem(raw, lex);
+    expect(find(out, lexId("f1", "arrange.perm")).keepReason).toBe("並べるので順列で数える。");
+    expect(verdictOf(out, lexId("f1", "arrange.perm"))).toEqual({ kind: "keep", reason: "並べるので順列で数える。" });
+    // 自作の問題は問題文の例がないので、残す理由がなければ「分からない」
+    expect(find(out, lexId("f2", "ways.comb")).used).toBeUndefined();
+    expect(verdictOf(out, lexId("f2", "ways.comb")).kind).toBe("unknown");
+    const both = {
+      ...raw,
+      lexSettings: [{ entry: "ways.comb", keepReason: "使う", rejectedBy: [{ fragmentId: "w:t-arrange", reason: "使わない" }] }],
+    };
+    expect(checkLexSettings(both, lex).some((x) => x.blocking && x.message.includes("両方"))).toBe(true);
+  });
+
+  it("内蔵の問題では、辞書の連想に、その問題の解答で使う解き方か（問題文の例から）が付く", () => {
+    const p = byId("quadratic-min");
+    const used = lex.examples.find((x) => x.problem === p.id)!.methods;
+    for (const a of expandProblem(p, lex).associations.filter((x) => isLexId(x.id))) {
+      const entry = lex.entries.find((e) => a.id.endsWith(`:${e.id}`))!;
+      expect(a.used, a.id).toBe(used.includes(entry.method));
+    }
+  });
+
+  it("辞書だけでは、消せる理由を付けない（内蔵の問題も、設定を外すと、消せる理由のある辞書の連想がなくなる）", () => {
     for (const p of problems) {
       const bare = { ...p, lexSettings: undefined };
       for (const a of expandProblem(bare, lex).associations) {
@@ -217,18 +244,27 @@ describe("近さは、問題文の例から数える", () => {
     }
   });
 
-  it("2次関数の最小値の問題では、「微分」は小さく出て、問題に書いたとおり「2次関数」を見つけるとはじける", () => {
+  it("2次関数の最小値の問題では、「微分」は小さく出て、問題に書いたとおり「2次関数」があるので消せる", () => {
     const p = expandProblem(byId("quadratic-min"), lex);
     const diff = find(p, lexId("f4", "maxmin.derivative"));
     expect(likelySize(diff.likely)).toBe("small");
-    expect(rejectionOf(diff, ["f4"])).toBeUndefined();
-    expect(rejectionOf(diff, ["f4", "f1"])?.reason).toContain("平方完成");
-    // 閉じた区間（定義域）を見つけると、「最大値・最小値がないこともある」もはじける
-    expect(rejectionOf(find(p, lexId("f4", "maxmin.no-extreme")), ["f4", "f3"])).toBeDefined();
+    const reason = diff.rejectedBy?.find((r) => r.fragmentId === "f1")?.reason ?? "";
+    expect(reason).toMatch(/^問題文に「2次関数」があるので、「平方完成」で考えられる。/);
+    // 閉じた区間（定義域）があるので、「最大値・最小値がないこともある」も消せる
+    expect(find(p, lexId("f4", "maxmin.no-extreme")).rejectedBy?.some((r) => r.fragmentId === "f3")).toBe(true);
+  });
+
+  it.each(problems)("$id の辞書の連想の消せる理由は、問題文のことばで書いてある（数えた例の数は書かない）", (p) => {
+    for (const s of p.lexSettings ?? []) {
+      for (const r of s.rejectedBy ?? []) {
+        expect(r.reason, `${s.entry}`).not.toMatch(/\d+問/);
+        expect(r.reason, `${s.entry}`).toMatch(/^問題文に「/);
+      }
+    }
   });
 });
 
-describe("はじける設定は、作る人が確かめて問題に書く", () => {
+describe("消せる理由は、作る人が確かめて問題に書く", () => {
   it("辞書のことばの所は「w:ことばのid」と書き、作る人がそのことばの着眼点を書いていれば、それにあたる", () => {
     const auto = spotProblem({ ...trial([["何通り", "t-ways"]]), segments: [{ text: "並べる", }, { text: "何通り", fragmentId: "f1" }] }, lex);
     expect(resolveFragment(auto, "w:t-arrange")).toBe("w:t-arrange");
@@ -241,14 +277,14 @@ describe("はじける設定は、作る人が確かめて問題に書く", () =
     expect(settingFragmentId(twice, "f2")).toBe("f2");
   });
 
-  it.each(problems)("$id のはじける設定は、使う解き方をはじけさせていない（直すことがない）", (p) => {
+  it.each(problems)("$id の消せる理由は、使う解き方に書いていない（直すことがない）", (p) => {
     expect(checkLexSettings(p, lex)).toEqual([]);
   });
 
-  it("使う解き方をはじけさせたり、理由がなかったりすると、検査で止まる", () => {
+  it("使う解き方に消せる理由を書いたり、理由がなかったりすると、検査で止まる", () => {
     const p = byId("quadratic-min");
     const used = lex.examples.find((x) => x.problem === p.id)!.methods;
-    // この問題で出て、使う解き方の連想（「軸の位置で場合分け」など）を、ほかの着眼点ではじけさせる
+    // この問題で出て、使う解き方の連想（「軸の位置で場合分け」など）に、ほかの着眼点をきっかけにした消せる理由を書く
     const plan = planProblem(p, lex);
     const at = plan.find((f) => f.results.some((r) => r.outcome.kind === "shown" && used.includes(r.entry.method)))!;
     const entry = at.results.find((r) => r.outcome.kind === "shown" && used.includes(r.entry.method))!.entry;
@@ -272,14 +308,14 @@ describe("辞書から、問題の連想を足す", () => {
     }
   });
 
-  it("「2次関数」ということば自体から、微分や相加平均・相乗平均がはじける（式ではなく、ことばにひも付ける）", () => {
+  it("「2次関数」ということば自体をきっかけに、微分や相加平均・相乗平均を消せる（式ではなく、ことばにひも付ける）", () => {
     for (const id of ["quadratic-min", "quadratic-range-minmax", "quadratic-axis-max", "quadratic-moving-domain"]) {
       const p = expandProblem(byId(id), lex);
       const word = p.fragments.find((f) => p.segments.some((s) => s.fragmentId === f.id && s.text === "2次関数"));
       expect(word?.term, id).toBe("t-quadfn");
       for (const title of ["微分（増減を調べる）", "相加平均・相乗平均"]) {
         const a = p.associations.find((x) => x.title === title)!;
-        expect(rejectionOf(a, [word!.id]), `${id} ${title}`).toBeDefined();
+        expect(a.rejectedBy?.some((r) => r.fragmentId === word!.id), `${id} ${title}`).toBe(true);
       }
     }
   });

@@ -638,7 +638,7 @@ export function checkAdditions(
       if (x.methods.includes(t.method)) err("example", i, where, `「${methodName(t.method)}」が、使った解き方と使わない解き方の両方にあります。`);
       if (!t.why.trim()) warn("example", i, where, `使わない解き方「${methodName(t.method)}」に理由がありません。`);
       if (![...d.terms].some((term) => hasEntry(term, t.method))) {
-        err("example", i, where, `使わない解き方「${methodName(t.method)}」が、この例のどのことばからの連想にもありません（はじける提案になりません）。`);
+        err("example", i, where, `使わない解き方「${methodName(t.method)}」が、この例のどのことばからの連想にもありません（消せる理由の提案になりません）。`);
       }
     }
     for (const t of x.terms ?? []) if (!termById.has(t)) err("example", i, where, `ないことば（${t}）を使っています。`);
@@ -696,10 +696,10 @@ export interface PredictCase {
 
 export interface CaseResult {
   label: string;
-  /** 使う解き方のうち、出なかったもの・はじけたもの */
+  /** 使う解き方のうち、出なかったもの・消せる理由を提案したもの */
   missing: string[];
   popped: string[];
-  /** 使わない解き方のうち、出たのにはじけなかったもの */
+  /** 使わない解き方のうち、出たのに消せる理由を提案しなかったもの */
   kept: string[];
   bubbles: number;
 }
@@ -736,8 +736,8 @@ function asProblem(text: string, terms: string[]): Problem {
 
 /**
  * 予測テスト：例を1つずつ隠し、残りの例から数えた辞書で、その問題文のシャボン玉を出す。
- * 使う解き方が出るか・大きいか（一般的な大きさ）・はじける提案にしていないか、使わない解き方をはじける提案にしたかを数える。
- * はじけるのは作る人が確かめたものだけなので、ここでの「はじける」は、ことばをすべて見つけて提案をすべて入れたとき。
+ * 使う解き方が出るか・大きいか（一般的な大きさ）・消せる理由の提案にしていないか、使わない解き方を消せる理由の提案にしたかを数える。
+ * 消せる理由を使うのは作る人が確かめたものだけなので、ここでは、ことばをすべて見つけて提案をすべて入れたときで数える。
  */
 export function predict(lex: LexiconData, cases: PredictCase[]): PredictScore {
   const s: PredictScore = {
@@ -761,7 +761,7 @@ export function predict(lex: LexiconData, cases: PredictCase[]): PredictScore {
     const shown = (m: string): EntryResult[] => results.filter((r) => r.entry.method === m && r.outcome.kind === "shown");
     const appears = (m: string) => results.some((r) => r.entry.method === m);
     const isLarge = (m: string) => shown(m).some((r) => r.outcome.kind === "shown" && likelySize(r.outcome.likely) === "large");
-    // はじける提案にしたのは、出したシャボン玉に、見つけた着眼点ではじける提案があるとき（ことばをすべて見つけているので、相手はみな見つけてある）
+    // 消せる理由の提案にしたのは、出したシャボン玉に、見つけた着眼点で消せる理由の提案があるとき（ことばをすべて見つけているので、相手はみな見つけてある）
     const isPopped = (m: string) => {
       const rs = shown(m);
       return rs.length > 0 && rs.every((r) => r.outcome.kind === "shown" && r.outcome.suggested.length > 0);
@@ -822,8 +822,8 @@ export function scoreRows(s: PredictScore): [string, string][] {
   return [
     ["使う解き方が出た", pct(s.usedShown, s.used)],
     ["使う解き方が大きく出た", pct(s.usedLarge, s.used)],
-    ["使う解き方を、はじける提案にした（低いほどよい）", pct(s.usedPopped, s.used)],
-    ["使わない解き方を、はじける提案にした（高いほどよい）", pct(s.temptingPopped, s.tempting)],
+    ["使う解き方を、消せる理由の提案にした（低いほどよい）", pct(s.usedPopped, s.used)],
+    ["使わない解き方を、消せる理由の提案にした（高いほどよい）", pct(s.temptingPopped, s.tempting)],
     ["大きいシャボン玉のうち、使う解き方", pct(s.largeUsed, s.large)],
     ["1問あたりに残るシャボン玉（提案をすべて入れたとき）", s.cases === 0 ? "—" : (s.bubbles / s.cases).toFixed(1)],
   ];
@@ -851,11 +851,11 @@ export function checkReport(name: string, add: Additions, result: CheckResult, s
   ];
   const bad = score.results.filter((r) => r.missing.length > 0 || r.popped.length > 0);
   if (bad.length > 0) {
-    lines.push("成績の悪い問い（使う解き方が出ない・はじける提案にした）", "");
+    lines.push("成績の悪い問い（使う解き方が出ない・消せる理由の提案にした）", "");
     for (const r of bad) {
       const parts = [
         r.missing.length > 0 ? `出ない：${r.missing.join("、")}` : "",
-        r.popped.length > 0 ? `はじける提案：${r.popped.join("、")}` : "",
+        r.popped.length > 0 ? `消せる理由の提案：${r.popped.join("、")}` : "",
       ].filter((p) => p !== "");
       lines.push(`- ${r.label}：${parts.join("／")}`);
     }
@@ -936,7 +936,7 @@ function entryLine(lex: LexiconData, terms: string[]): string {
   return rows.map((r) => `${r.title}${mark(r.p)}`).join("・") || "（連想なし）";
 }
 
-/** はじける提案の一覧：ことばAの解き方Mを、ことばBがあるとはじける候補にする組（例が3問以上あり、そこで15%以下）。 */
+/** 消せる理由の提案の一覧：ことばAの解き方Mを、ことばBがあると消せる候補にする組（例が3問以上あり、そこで15%以下）。 */
 function popRules(lex: LexiconData, terms: Set<string>): string[] {
   const docs = lex.examples.map((x) => ({ terms: new Set([...findTerms(x.text ?? "", lex), ...(x.terms ?? [])]), methods: new Set(x.methods) }));
   const label = (id: string) => lex.terms.find((t) => t.id === id)?.label ?? id;
@@ -952,7 +952,7 @@ function popRules(lex: LexiconData, terms: Set<string>): string[] {
       const p = (k + 2 * base) / (both.length + 2);
       if (both.length >= 3 && p <= 0.15) {
         const title = e.title ?? lex.methods.find((m) => m.id === e.method)?.title ?? e.method;
-        rules.push({ text: `「${label(e.term)}」の「${title}」は、「${label(b)}」ではじける提案（${both.length}問のうち${k}問で使う）`, n: both.length });
+        rules.push({ text: `「${label(e.term)}」の「${title}」は、「${label(b)}」で消せる理由の提案（${both.length}問のうち${k}問で使う）`, n: both.length });
       }
     }
   }
@@ -963,7 +963,7 @@ interface QuestionBubbles {
   words: string;
   kept: string;
   popped: string;
-  /** 数（押せることば・残る玉・そのうち大きい玉・はじける提案の玉、✓ の解き方の数と、そのうち大きく残る・はじける提案・出ない数） */
+  /** 数（押せることば・残る玉・そのうち大きい玉・消せる理由の提案の玉、✓ の解き方の数と、そのうち大きく残る・消せる理由の提案・出ない数） */
   n: { words: number; kept: number; large: number; largeUsed: number; popped: number; used: number; usedLarge: number; usedPopped: number; usedMissing: number };
 }
 
@@ -972,8 +972,8 @@ const SIZE_RANK = { large: 0, medium: 1, small: 2 } as const;
 const cellText = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /**
- * 問題文で辞書のことばをすべて見つけ、はじける提案をすべて入れたときの、押せることば・残るシャボン玉（大きい順）・
- * はじける提案のシャボン玉。used の解き方に ✓ を付ける。
+ * 問題文で辞書のことばをすべて見つけ、消せる理由の提案をすべて入れたときの、押せることば・残るシャボン玉（大きい順）・
+ * 消せる理由の提案のシャボン玉。used の解き方に ✓ を付ける。
  */
 function bubblesOf(lex: LexiconData, text: string, used: Set<string>): QuestionBubbles {
   const plan = planProblem(asProblem(text, []), lex);
@@ -1156,9 +1156,9 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
   const avg = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => (total(rows, f) / Math.max(1, rows.length)).toFixed(1);
   const share = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => pct(total(rows, f), total(rows, (n) => n.used));
   lines.push(
-    "1問あたりの数（資料の問いで数えたので、辞書どうしでくらべられる）。大きさは一般的な大きさで、残る玉は、はじける提案をすべて入れたとき。✓ の割合は、そのAIが使うとした解き方のうち、大きく残る・はじける提案にした・出ないもの。最後の列は、大きい玉のうち ✓ のもの。",
+    "1問あたりの数（資料の問いで数えたので、辞書どうしでくらべられる）。大きさは一般的な大きさで、残る玉は、消せる理由の提案をすべて入れたとき。✓ の割合は、そのAIが使うとした解き方のうち、大きく残る・消せる理由の提案にした・出ないもの。最後の列は、大きい玉のうち ✓ のもの。",
     "",
-    "| 辞書 | 押せることば | 残る玉 | うち大きい玉 | はじける提案 | ✓が大きく残る | ✓がはじける提案 | ✓が出ない | 大きい玉のうち✓ |",
+    "| 辞書 | 押せることば | 残る玉 | うち大きい玉 | 消せる理由の提案 | ✓が大きく残る | ✓が消せる理由の提案 | ✓が出ない | 大きい玉のうち✓ |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...[["今の辞書", nowRows] as const, ...rivals.map((r, i) => [r.name, rivalRows[i]] as const)].map(([name, rows]) => {
       const ticks =
@@ -1170,15 +1170,15 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
     "",
   );
   questions.forEach((q, k) => {
-    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | はじける提案 |", "| --- | --- | --- | --- |");
+    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | 消せる理由の提案 |", "| --- | --- | --- | --- |");
     const put = (name: string, x: QuestionBubbles) => lines.push(`| ${[name, x.words, x.kept, x.popped].map(cellText).join(" | ")} |`);
     put("今の辞書", nowRows[k]);
     rivals.forEach((r, i) => put(r.name, rivalRows[i][k]));
     lines.push("");
   });
 
-  // はじける提案
-  lines.push("## はじける提案（例から言えるもの）", "");
+  // 消せる理由の提案
+  lines.push("## 消せる理由の提案（例から言えるもの）", "");
   const nowRules = popRules(now, unitTermIds);
   lines.push(`### 今の辞書（${nowRules.length}）`, "", ...nowRules.map((x) => `- ${x}`), "");
   rivals.forEach((r) => {

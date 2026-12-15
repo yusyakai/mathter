@@ -28,7 +28,7 @@ test("開発用の機能を入れると、連想辞書を直せて、学習画�
   await form.getByLabel(/^このことばのときだけの言い方/).fill("微分してみる");
   // 保存する前に、問題での出方が見える
   await expect(form.locator(".impact")).toContainText("文字を含む2次関数の最小値");
-  await expect(form.locator(".impact")).toContainText("を見つけるとはじける");
+  await expect(form.locator(".impact")).toContainText("があるので消せる");
   await form.getByRole("button", { name: "保存" }).click();
 
   await expect(page.locator(".dev-badge")).toBeVisible();

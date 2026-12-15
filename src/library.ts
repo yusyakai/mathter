@@ -44,8 +44,16 @@ function lexSettingsOf(list: unknown[]): LexSetting[] {
       const o = (typeof r === "object" && r !== null ? r : {}) as Record<string, unknown>;
       return typeof o.fragmentId === "string" && typeof o.reason === "string" ? [{ fragmentId: o.fragmentId, reason: o.reason }] : [];
     });
-    if (!size && rejectedBy.length === 0) return [];
-    return [{ entry: v.entry, ...(size ? { size } : {}), ...(rejectedBy.length > 0 ? { rejectedBy } : {}) }];
+    const keepReason = typeof v.keepReason === "string" && v.keepReason.trim() !== "" ? v.keepReason : undefined;
+    if (!size && rejectedBy.length === 0 && !keepReason) return [];
+    return [
+      {
+        entry: v.entry,
+        ...(size ? { size } : {}),
+        ...(rejectedBy.length > 0 ? { rejectedBy } : {}),
+        ...(keepReason ? { keepReason } : {}),
+      },
+    ];
   });
 }
 
