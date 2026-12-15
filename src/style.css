@@ -495,13 +495,13 @@ li.problem-item:hover { border-color: var(--line); }
 .stage .bubble { transition: opacity 0.2s, transform 0.2s, left 0.35s, top 0.35s, width 0.35s, height 0.35s, font-size 0.35s; }
 .stage .bubble.is-small { font-size: calc(0.95rem * 0.8); font-weight: 400; }
 .stage .bubble.is-large { font-size: calc(0.95rem * 1.25); }
-/* 学習者が消した跡。もとの場所に点線でうすく残り、タップすると理由と「もどす」が出る */
+/* 学習者が消した跡。もとの場所に点線でうすく残り、タップすると理由と「もどす」が出る（消したすぐあとの吹き出しは「OK」） */
 .bubble.is-ghost {
   animation: ghost-in 0.4s ease-out both; background: none; box-shadow: none; cursor: pointer;
   border: 2px dotted color-mix(in srgb, var(--hue) 45%, transparent); color: var(--muted); font-weight: 400; opacity: 0.45;
 }
 .bubble.is-ghost .bubble-text { text-decoration: line-through; }
-.ghost-restore {
+.ghost-button {
   display: block; margin: 6px 0 0 auto; padding: 2px 12px; border-radius: 999px; border: 1.5px solid var(--accent);
   background: var(--panel); color: var(--accent); font: inherit; font-weight: 700; cursor: pointer;
 }

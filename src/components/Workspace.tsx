@@ -101,9 +101,12 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
   const [reasonOf, setReasonOf] = useState<string | null>(null);
   /** 消せる理由が いくつもあるとき、すべて開いているか（はじめは1つだけ） */
   const [allReasons, setAllReasons] = useState(false);
-  const openReason = (id: string | null) => {
+  /** 吹き出しが、消したすぐあとに開いたものか（「OK」で閉じる。跡をタップして開いたときは「もどす」） */
+  const [afterDismiss, setAfterDismiss] = useState(false);
+  const openReason = (id: string | null, justDismissed = false) => {
     setReasonOf(id);
     setAllReasons(false);
+    setAfterDismiss(justDismissed);
   };
   const [overAnswer, setOverAnswer] = useState(false);
   /** 運び始めたとき、画面に見えていなかったボード（画面の下に置き場所を出す） */
@@ -148,7 +151,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
     setSaved((s) => ({ ...s, dismissed: [...s.dismissed, id] }));
     setPopping((p) => [...p, { association: a }]);
     window.setTimeout(() => setPopping((p) => p.filter((x) => x.association.id !== id)), 900);
-    openReason(settings.reasons ? id : null);
+    openReason(settings.reasons ? id : null, true);
   };
   const restore = (id: string) => {
     setSaved((s) => ({ ...s, dismissed: s.dismissed.filter((x) => x !== id) }));
@@ -371,6 +374,7 @@ export function Workspace({ problem, known, onCollect, onToggleKnown }: Props) {
             known={isKnown}
             reasons={settings.reasons}
             opened={reasonOf}
+            afterDismiss={afterDismiss}
             onOpen={openReason}
             allReasons={allReasons}
             onAllReasons={() => setAllReasons(true)}

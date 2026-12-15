@@ -36,10 +36,12 @@ interface StageProps {
   /** 着眼点ごとに、はじめて押した所（問題文の何番目の部分か）。同じことばが何か所にもあるとき、そこに浮かべる */
   where: Record<string, number>;
   known: (id: string) => boolean;
-  /** 消した理由を確かめるか（入れていれば、跡の吹き出しに理由を出す。切ってあれば「もどす」だけ） */
+  /** 消した理由を確かめるか（入れていれば、消したときと跡の吹き出しに理由を出す。切ってあれば、跡の吹き出しは「もどす」だけ） */
   reasons: boolean;
   /** 吹き出しを開いている跡（連想の id） */
   opened: string | null;
+  /** 吹き出しが、消したすぐあとに開いたものか（「OK」で閉じる。跡をタップして開いたときは「もどす」） */
+  afterDismiss: boolean;
   onOpen: (id: string | null) => void;
   /** 消せる理由が いくつもあるとき、すべて出しているか（はじめは1つだけ） */
   allReasons: boolean;
@@ -68,6 +70,7 @@ export function BubbleStage({
   known,
   reasons,
   opened,
+  afterDismiss,
   onOpen,
   allReasons,
   onAllReasons,
@@ -92,6 +95,11 @@ export function BubbleStage({
     const h = popupRef.current?.offsetHeight ?? 0;
     setPopupH((old) => (old === h ? old : h));
   });
+  /** 消したすぐあとの吹き出しの「OK」。キーボードで消したときも、そのまま Enter で閉じられるようにする */
+  const okRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (opened && afterDismiss) okRef.current?.focus({ preventScroll: true });
+  }, [opened, afterDismiss]);
 
   // 場所を決めるシャボン玉：見つけた着眼点からの連想すべて（思考ボードにあるものも、場所はとっておく）
   const ids = problem.associations.filter((a) => shownAt(a, found) !== undefined).map((a) => a.id);
@@ -281,20 +289,41 @@ export function BubbleStage({
             onClick={() => onOpen(null)}
           >
             {reasons ? (
-              <VerdictView verdict={verdictOf(problem, a.id)} found={found} all={allReasons} onAll={onAllReasons} />
+              <VerdictView
+                verdict={verdictOf(problem, a.id)}
+                found={found}
+                all={allReasons}
+                onAll={onAllReasons}
+                afterDismiss={afterDismiss}
+              />
             ) : (
               <span className="verdict-text">自分で消しました。</span>
             )}
-            <button
-              type="button"
-              className="ghost-restore"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRestore(a.id);
-              }}
-            >
-              もどす
-            </button>
+            {afterDismiss ? (
+              // 消したすぐあとは、理由を読んだら閉じるだけ（もどしたいときは、跡をタップする）
+              <button
+                ref={okRef}
+                type="button"
+                className="ghost-button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpen(null);
+                }}
+              >
+                OK
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ghost-button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRestore(a.id);
+                }}
+              >
+                もどす
+              </button>
+            )}
           </span>
         );
       })()}
@@ -313,6 +342,7 @@ function VerdictView({
   found,
   all,
   onAll,
+  afterDismiss,
 }: {
   verdict: Verdict;
   /** 見つけた着眼点（そのことばがきっかけの理由を先に出す） */
@@ -320,6 +350,8 @@ function VerdictView({
   /** 消せる理由をすべて出すか（はじめは1つだけ） */
   all: boolean;
   onAll: () => void;
+  /** 消したすぐあとか（吹き出しに「もどす」がないので、もどし方を書く） */
+  afterDismiss: boolean;
 }) {
   switch (verdict.kind) {
     case "delete": {
@@ -355,7 +387,9 @@ function VerdictView({
           <span className="verdict-text">
             {verdict.reason ? <Rich text={verdict.reason} /> : "この問題を解くのに使う連想です。"}
           </span>
-          <span className="verdict-text">もどして、使い方を考えてみよう。</span>
+          <span className="verdict-text">
+            {afterDismiss ? "点線の跡をタップすると、もどせます。" : "もどして、使い方を考えてみよう。"}
+          </span>
         </>
       );
     case "unused":
