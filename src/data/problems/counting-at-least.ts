@@ -169,56 +169,5 @@ export const countAtLeast: Problem = {
         "c2"
       ]
     }
-  ],
-  "lexSettings": [
-    {
-      "entry": "atleast.incl",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-ways",
-          "reason": "問題文に「何通り」があるので、「余事象（〜でない方を引く）」で考えられる。「重なりを1回引く」は使わなくてよい。"
-        }
-      ]
-    },
-    {
-      "entry": "choose.repperm",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-ways",
-          "reason": "問題文に「何通り」があるので、「組合せ ${}_n\\mathrm{C}_r$」で考えられる。「重複順列 $n^r$」は使わなくてよい。"
-        }
-      ]
-    },
-    {
-      "entry": "choose.restrict",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-ways",
-          "reason": "問題文に「何通り」があるので、「組合せ ${}_n\\mathrm{C}_r$」で考えられる。「条件のある所から決める」は使わなくてよい。"
-        }
-      ]
-    },
-    {
-      "entry": "ways.product",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-atleast",
-          "reason": "問題文に「少なくとも」があるので、「余事象（〜でない方を引く）」で考えられる。「積の法則（順に決めて掛ける）」は使わなくてよい。"
-        }
-      ]
-    },
-    {
-      "entry": "ways.list",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-atleast",
-          "reason": "問題文に「少なくとも」があるので、「余事象（〜でない方を引く）」で考えられる。「書き出す（表・樹形図）」は使わなくてよい。"
-        },
-        {
-          "fragmentId": "w:t-choose",
-          "reason": "問題文に「選ぶ」があるので、「組合せ ${}_n\\mathrm{C}_r$」で考えられる。「書き出す（表・樹形図）」は使わなくてよい。"
-        }
-      ]
-    }
   ]
 };

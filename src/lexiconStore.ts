@@ -123,7 +123,8 @@ export function formatLexicon(data: LexiconData): string {
   const list = (items: unknown[]) => items.map((x) => "    " + JSON.stringify(x)).join(",\n");
   return (
     `{\n  "methods": [\n${list(data.methods)}\n  ],\n  "terms": [\n${list(data.terms)}\n  ],\n` +
-    `  "entries": [\n${list(data.entries)}\n  ],\n  "examples": [\n${list(data.examples)}\n  ]\n}\n`
+    `  "entries": [\n${list(data.entries)}\n  ],\n  "examples": [\n${list(data.examples)}\n  ],\n` +
+    `  "rules": [\n${list(data.rules ?? [])}\n  ]\n}\n`
   );
 }
 
@@ -163,12 +164,21 @@ export function parseLexicon(text: string): LexiconData | string {
     if (!isObj(e) || !isStr(e.id) || !isStr(e.term) || !isStr(e.method) || !optStr(e.title) || !optStr(e.detail)) {
       return "連想の書き方がちがいます。";
     }
+    if (!isStrs(e.units)) return "単元のない連想があります（古い形の辞書です。いまの形の辞書を読み込んでください）。";
+  }
+  const rules = raw.rules ?? [];
+  if (!Array.isArray(rules)) return "決まりの書き方がちがいます。";
+  for (const r of rules) {
+    if (!isObj(r) || !isStr(r.id) || !isStr(r.unit) || !isStr(r.term) || !isStr(r.method) || !isStr(r.reason)) {
+      return "決まりの書き方がちがいます。";
+    }
   }
   for (const x of raw.examples) {
     if (
       !isObj(x) ||
       !isStr(x.id) ||
       !optStr(x.text) ||
+      !optStr(x.unit) ||
       !optStr(x.problem) ||
       !optStr(x.source) ||
       !isStrs(x.methods) ||
@@ -177,5 +187,5 @@ export function parseLexicon(text: string): LexiconData | string {
       return "問題文の例の書き方がちがいます。";
     }
   }
-  return raw as unknown as LexiconData;
+  return { ...(raw as unknown as LexiconData), rules: rules as LexiconData["rules"] };
 }

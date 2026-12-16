@@ -204,25 +204,5 @@ export const intPart: Problem = {
         "c3"
       ]
     }
-  ],
-  "lexSettings": [
-    {
-      "entry": "root.square-compare",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-value",
-          "reason": "問題文に「式の値」があるときは、「分母の有理化」などで考えることが多い。「2乗して比べる」はほとんど使わない。"
-        }
-      ]
-    },
-    {
-      "entry": "root.nested-root",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-value",
-          "reason": "問題文に「式の値」があるときは、「分母の有理化」などで考えることが多い。「2重根号を外す」はほとんど使わない。"
-        }
-      ]
-    }
   ]
 };

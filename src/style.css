@@ -656,3 +656,6 @@ li.problem-item:hover { border-color: var(--line); }
 .lex-method-list > li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
 .lex-method-list .hint-button { margin: 0; }
 .lex-method-choices { display: flex; flex-wrap: wrap; gap: 0 16px; }
+/* 問題を作る画面：ほかの単元の辞書も使う */
+.extra-units { border: none; padding: 0; margin: 8px 0; }
+.extra-units .check { display: inline-flex; margin: 4px 14px 4px 0; }

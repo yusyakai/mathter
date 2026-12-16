@@ -17,7 +17,7 @@ import type { LexExample, LexiconData, Problem, Rejection } from "./types";
  */
 
 export interface LexChange {
-  what: "解き方" | "ことば" | "連想" | "問題文の例";
+  what: "解き方" | "ことば" | "連想" | "問題文の例" | "決まり";
   kind: "足した" | "直した" | "消した";
   name: string;
 }
@@ -40,6 +40,8 @@ export function lexiconChanges(before: LexiconData, after: LexiconData): LexChan
   compare("ことば", before.terms, after.terms, (t) => t.label);
   compare("連想", before.entries, after.entries, (e) => `${entryTitle(e, after.methods.some((m) => m.id === e.method) ? after : before)}（${termLabel(e.term)}）`);
   compare("問題文の例", before.examples, after.examples, (x) => exampleName(x));
+  const methodTitle = (id: string) => after.methods.find((m) => m.id === id)?.title ?? before.methods.find((m) => m.id === id)?.title ?? "";
+  compare("決まり", before.rules ?? [], after.rules ?? [], (r) => `「${termLabel(r.term)}」があれば${methodTitle(r.method)}は使わない（${r.unit}）`);
   return changes;
 }
 
@@ -51,8 +53,7 @@ export function exampleName(x: LexExample): string {
 }
 
 /**
- * 辞書を変えると、シャボン玉の出方（出る連想・大きさ）や、消せる理由の提案が変わる問題
- * （使う理由は問題に書いたものだけなので、辞書を変えても変わらない。提案が変わったら、作る人が見直す）。
+ * 辞書を変えると、シャボン玉の出方（出る連想・大きさ・辞書の決まりの消せる理由）が変わる問題。
  */
 export function affectedProblems(problems: Problem[], before: LexiconData, after: LexiconData): Problem[] {
   const look = (p: Problem, lex: LexiconData) => {
@@ -65,10 +66,9 @@ export function affectedProblems(problems: Problem[], before: LexiconData, after
         a.detail,
         a.patternId,
         a.also,
-        a.rejectedBy?.map((r) => r.fragmentId),
+        a.rejectedBy?.map((r) => [r.fragmentId, r.reason]),
         a.likely ? likelySize(a.likely) : undefined,
       ]),
-      planProblem(p, lex).map((f) => f.results.map((r) => (r.outcome.kind === "shown" ? r.outcome.suggested.map((x) => x.fragmentId) : []))),
     ]);
   };
   return problems.filter((p) => look(p, before) !== look(p, after));
@@ -108,7 +108,7 @@ export function termUses(problems: Problem[], termId: string, lex: LexiconData, 
 const SIZE: Record<BubbleSize, string> = { small: "小さく", medium: "ふつうの大きさで", large: "大きく" };
 
 /**
- * 出方を、先生が読める文にする（大きさ、問題に書いた消せる理由のきっかけ、辞書の消せる理由の提案のうち問題にまだ書いていないもの）。
+ * 出方を、先生が読める文にする（大きさ、辞書の決まりと問題に書いた消せる理由のきっかけ、残す理由）。
  * fragmentId は、その連想を出すことばの着眼点。
  */
 export function outcomeText(outcome: EntryOutcome, problem: Problem, fragmentId?: string): string {
@@ -116,12 +116,10 @@ export function outcomeText(outcome: EntryOutcome, problem: Problem, fragmentId?
     case "shown": {
       const names = (rs: Rejection[]) => rs.map((r) => fragmentText(problem, r.fragmentId)).join("」「");
       const size = `${SIZE[likelySize(outcome.likely)]}出る${outcome.likely.size ? "（大きさは作る人が決めた）" : ""}`;
-      const popped = outcome.rejectedBy.length === 0 ? "" : `。「${names(outcome.rejectedBy)}」があるので消せる（消せる理由を書いた）`;
+      const ruled = outcome.ruled.length === 0 ? "" : `。「${names(outcome.ruled)}」があるので消せる（辞書の決まり）`;
+      const popped = outcome.rejectedBy.length === 0 ? "" : `。「${names(outcome.rejectedBy)}」があるので消せる（問題に書いた）`;
       const keep = outcome.keepReason ? "。残す理由を書いた" : "";
-      const open = outcome.suggested.filter((s) => !outcome.rejectedBy.some((r) => r.fragmentId === s.fragmentId));
-      const proposal =
-        open.length === 0 || outcome.keepReason ? "" : `。辞書の提案：「${names(open)}」があるので消せる（問題にはまだ書いていない）`;
-      return `${size}${popped}${keep}${proposal}`;
+      return `${size}${ruled}${popped}${keep}`;
     }
     case "same": {
       // 辞書の連想どうしと、作る人が書いていない所（自動で押せるようにしたことば）では、同じ連想をまとめて出す

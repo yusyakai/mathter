@@ -152,34 +152,5 @@ export const sineLaw: Problem = {
         "c2"
       ]
     }
-  ],
-  "lexSettings": [
-    {
-      "entry": "angle.coslaw",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-circumcircle",
-          "reason": "問題文に「外接円」があるので、「正弦定理」で考えられる。「余弦定理」は使わなくてよい。"
-        }
-      ]
-    },
-    {
-      "entry": "angle.supplement",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-circumcircle",
-          "reason": "問題文に「外接円」があるので、「正弦定理」で考えられる。「$180^\\circ-\\theta$ の三角比」は使わなくてよい。"
-        }
-      ]
-    },
-    {
-      "entry": "angle.area-sin",
-      "rejectedBy": [
-        {
-          "fragmentId": "w:t-circumcircle",
-          "reason": "問題文に「外接円」があるので、「正弦定理」で考えられる。「$\\dfrac12 ab\\sin C$」は使わなくてよい。"
-        }
-      ]
-    }
   ]
 };

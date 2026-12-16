@@ -1,11 +1,12 @@
 import { problems as builtinProblems } from "./data/problems";
 import { activeLexicon } from "./lexiconStore";
-import { isLexId, lexId } from "./thoughts";
+import { isLexId, lexId, neededThoughts } from "./thoughts";
 import type {
   Association,
   BubbleSize,
   Fragment,
   LexEntry,
+  LexExample,
   LexiconData,
   Likely,
   Method,
@@ -20,23 +21,18 @@ import { mathRanges } from "./words";
  * 連想辞書を使うロジック。どの関数も、最後の引数で辞書を選べる（省くと、いま使う辞書）。
  * いま使う辞書は、ふだんはアプリに入っているもの。開発用の機能で辞書を直している端末では、直したもの。
  *
- * 辞書は、問題を作る人の手間を減らすためのもの。近さは手で決めず、問題文の例（examples）から数える。
- * - ことば e から解き方 m が思い浮かぶ起こりやすさ ＝ e が出てくる例のうち、m を使った割合。
- *   シャボン玉の一般的な大きさになる（問題のほかのことばでは変えない。その問題で変えたいときは作る人が決める）
- * - ほかのことば v があるとほとんど使わない ＝ e と v が両方出てくる例のうち、m を使った割合が小さい。
- *   消せる理由の候補として作る人に提案する（使うのは、作る人が確かめて問題に書いたものだけ）
- * 例が少ないうちは、ふつうの値（PRIOR）やことばだけの値に寄せる。例を足すたびに計算し直す。
- * 生成AIが、たくさんの文章でことばが一緒に出てくる様子から、ことばどうしの近さを作るのと同じ考え方。
+ * 辞書は単元ごと：連想（ことば → 解き方）は、入っている単元（units）を持つ。問題には、その問題の単元の辞書の連想だけが出る
+ * （ほかの単元の解き方は、思い浮かびやすくても出さない）。問題文の中で押せるのも、その単元の辞書に連想があることばだけ。
+ * - シャボン玉の大きさ ＝ 同じ単元の問題文の例のうち、ことば e が出てくる例で解き方 m を使った割合（一般的な起こりやすさ）。
+ *   問題のほかのことばでは変えない。その問題で変えたいときは作る人が決める。例が少ないうちは、ふつうの値（PRIOR）に寄せる
+ * - 消せる理由 ＝ 単元の辞書の決まり（rules：「ことば v があれば、解き方 m は使わない」と、その理由）。
+ *   数えた結果から自動では作らない。決まりを直せば、その単元のすべての問題で直る
  */
 
 /** 例がないときの起こりやすさ（シャボン玉はふつうの大きさ）。 */
 export const PRIOR = 0.3;
 /** 例が少ないとき、どれだけふつうの値に寄せるか（例 何問ぶんとして足すか）。 */
 const WEIGHT = 2;
-/** 消せる理由の提案：ほかのことばも一緒の例では、起こりやすさがこれ以下になり、 */
-export const POP_P = 0.15;
-/** それが、少なくともこの数の例から言えるとき。 */
-export const POP_MIN = 3;
 /** シャボン玉の大きさの境目。これ以上は大きく、SMALL_P 以下は小さく出す。 */
 export const LARGE_P = 0.5;
 export const SMALL_P = 0.2;
@@ -51,6 +47,47 @@ export function termOf(id: string | undefined, lex: LexiconData = activeLexicon(
 
 export function methodOf(id: string | undefined, lex: LexiconData = activeLexicon()): Method | undefined {
   return id ? lex.methods.find((m) => m.id === id) : undefined;
+}
+
+/** 問題で使う単元（その単元の辞書の連想が出る）。 */
+export function problemUnits(problem: Pick<Problem, "unit" | "extraUnits">): string[] {
+  return [...new Set([problem.unit, ...(problem.extraUnits ?? [])].filter((u) => u.trim() !== ""))];
+}
+
+/** 問題文の例の単元（内蔵の問題の例は、その問題の単元）。 */
+export function exampleUnit(x: LexExample): string | undefined {
+  return x.unit ?? (x.problem ? builtinProblems.find((p) => p.id === x.problem)?.unit : undefined);
+}
+
+const docUnit = (lex: LexiconData, id: string) => {
+  const x = lex.examples.find((e) => e.id === id);
+  return x ? exampleUnit(x) : undefined;
+};
+
+const unitCache = new WeakMap<LexiconData, Map<string, LexiconData>>();
+
+/**
+ * 単元の辞書：その単元に入っている連想と、その連想のあることば、その単元の問題文の例と決まりだけの辞書。
+ * 解き方はすべて残す（例が使う解き方を数えるため）。
+ */
+export function unitLexicon(lex: LexiconData, units: string[]): LexiconData {
+  const key = [...units].sort().join("\n");
+  let byKey = unitCache.get(lex);
+  if (!byKey) unitCache.set(lex, (byKey = new Map()));
+  const cached = byKey.get(key);
+  if (cached) return cached;
+  const inUnit = (u: string | undefined) => u !== undefined && units.includes(u);
+  const entries = lex.entries.filter((e) => e.units.some(inUnit));
+  const terms = new Set(entries.map((e) => e.term));
+  const result: LexiconData = {
+    methods: lex.methods,
+    terms: lex.terms.filter((t) => terms.has(t.id)),
+    entries,
+    examples: lex.examples.filter((x) => inUnit(exampleUnit(x))),
+    rules: (lex.rules ?? []).filter((r) => inUnit(r.unit)),
+  };
+  byKey.set(key, result);
+  return result;
 }
 
 /** 連想に出す言い方（ことばごとの言い方がなければ、解き方のもの）。［ことば］があれば、問題では押したことばに置きかわる。 */
@@ -231,7 +268,8 @@ export function wordSpans(text: string, lex: LexiconData = activeLexicon()): Wor
  * - 見る順番は、作る人が書いた着眼点のあと（問題文に出てくる順）
  * 何度かけても同じになる（自動で付けた所は着眼点の中なので、もう一度は見つからない）。
  */
-export function spotProblem(problem: Problem, lex: LexiconData = activeLexicon()): Problem {
+export function spotProblem(problem: Problem, all: LexiconData = activeLexicon()): Problem {
+  const lex = unitLexicon(all, problemUnits(problem));
   const byTerm = new Map<string, string>();
   for (const f of [...problem.fragments].sort((a, b) => a.priority - b.priority)) {
     if (f.term && !byTerm.has(f.term)) byTerm.set(f.term, f.id);
@@ -379,22 +417,14 @@ export function likelySize(likely: Likely | undefined): BubbleSize {
   return likely.size ?? sizeOfP(sigmoid(likely.base));
 }
 
-/**
- * 辞書が提案する、消せる理由。reason は生徒に見せる理由（問題文のことばとほかの連想で書く）、
- * evidence は作る人に見せる根拠（問題文の例で数えたこと）。
- */
-export interface Suggestion extends Rejection {
-  evidence: string;
-}
-
 /** 辞書の連想が、ある問題の着眼点でどうなるか。 */
 export type EntryOutcome =
   /**
    * シャボン玉で出る。likely で大きさが決まる。
-   * rejectedBy は、作る人がこの問題で確かめて書いた消せる理由（これだけを使う）。keepReason は残す理由。
-   * suggested は、辞書が例から数えた、消せる理由の候補（作る人に見せる提案。これだけでは使わない）
+   * rejectedBy は、作る人がこの問題で書いた消せる理由。ruled は、単元の辞書の決まりから付いた消せる理由
+   * （その問題で使う解き方・残す理由を書いた連想には付かない）。keepReason は残す理由
    */
-  | { kind: "shown"; likely: Likely; rejectedBy: Rejection[]; keepReason?: string; suggested: Suggestion[] }
+  | { kind: "shown"; likely: Likely; rejectedBy: Rejection[]; ruled: Rejection[]; keepReason?: string }
   /**
    * 問題に手で書いた連想や、先に出した連想と同じ（同じ言い方・同じ型）なので、別には出さない。
    * as はその連想の id。辞書の連想どうしなら、このことばを押してもその連想が出る（先に押した方に浮かぶ）
@@ -430,69 +460,6 @@ function termedFragments(problem: Problem, lex: LexiconData): Termed[] {
 }
 
 /**
- * 消せる理由の提案。生徒に見せる理由は、問題文のことばとほかの連想で書く（「問題文に〜があるので、〜で考えられる。〜は使わなくてよい」）。
- * 数えた例は、作る人に見せる根拠にだけ書く。
- */
-function popSuggestion(
-  term: Term,
-  other: Term,
-  /** 問題文での、ほかのことばの言い方（短いことばなら問題文のまま。式などは辞書のことばの名前） */
-  otherName: string,
-  title: string,
-  s: Stat,
-  best: { title: string; k: number } | undefined,
-): { reason: string; evidence: string } {
-  const pair = `「${term.label}」と「${other.label}」がある${s.n}問`;
-  const mine = s.k === 0 ? `「${title}」を使った問題はない` : `「${title}」は${s.k}問`;
-  if (best) {
-    const most = best.k * 2 >= s.n;
-    return {
-      reason: most
-        ? `問題文に「${otherName}」があるので、「${best.title}」で考えられる。「${title}」は使わなくてよい。`
-        : `問題文に「${otherName}」があるときは、「${best.title}」などで考えることが多い。「${title}」はほとんど使わない。`,
-      evidence: `${pair}のうち、「${best.title}」を使ったのは${best.k}問、${mine}。`,
-    };
-  }
-  return {
-    reason: `問題文に「${otherName}」があるときは、「${title}」はほとんど使わない。`,
-    evidence: `${pair}のうち、${mine}。`,
-  };
-}
-
-/**
- * 理由の中で、問題文のことばを言うときの言い方。短いことばなら問題文のまま、
- * 式や数の入ったことば（その問題だけの書き方）なら辞書のことばの名前（ほかの問題でも通じる書き方にするため）。
- */
-function wordName(problem: Problem, f: Termed): string {
-  const text = fragmentText(problem, f.id);
-  return text !== "" && !/[$0-9０-９]/.test(text) && [...text].length <= 10 ? text : f.term.label;
-}
-
-/**
- * ある着眼点のことばから出る解き方の、起こりやすさ（ことばだけで数える）と、消せる理由の提案のもと。
- * all は、ほかの着眼点のことばもすべてあるときの起こりやすさ。low は、一緒の例ではほとんど使わない着眼点。
- */
-function likelyOf(
-  problem: Problem,
-  f: Termed,
-  method: string,
-  others: Termed[],
-  lex: LexiconData,
-): { stat: Stat; base: number; all: number; low: { g: Termed; s: Stat }[] } {
-  const stat = chance(f.term.id, method, lex, problem.id);
-  const base = round(logit(stat.p));
-  let z = base;
-  const low: { g: Termed; s: Stat }[] = [];
-  for (const g of others) {
-    const s = chanceWith(f.term.id, g.term.id, method, stat.p, lex, problem.id);
-    const w = shift(stat.p, s.p);
-    z += w;
-    if (s.n >= POP_MIN && s.p <= POP_P && w < 0) low.push({ g, s });
-  }
-  return { stat, base, all: sigmoid(z), low };
-}
-
-/**
  * 設定に書いた着眼点を、問題の着眼点の id にする（問題は spotProblem したもの）。
  * 辞書のことばの着眼点（`w:ことばのid`）は、作る人がそのことばの着眼点を書いていれば、それにあたる。
  */
@@ -515,16 +482,17 @@ export function settingFragmentId(problem: Problem, fragmentId: string): string 
 }
 
 /**
- * 辞書のことばにひも付いた着眼点ごとに、辞書の連想の出方を決める。
- * - 連想はすべて出す。大きさは、ことばからの一般的な起こりやすさ（例で使われることが少ないものほど小さい）。
+ * 辞書のことばにひも付いた着眼点ごとに、辞書の連想の出方を決める（問題の単元の辞書だけを使う）。
+ * - 連想はすべて出す。大きさは、ことばからの一般的な起こりやすさ（同じ単元の例で使われることが少ないものほど小さい）。
  *   作る人がその問題で大きさを決めていれば、それ（lexSettings）
- * - 消せる理由は、作る人がその問題で確かめて書いたものだけを使う（lexSettings の rejectedBy）。
- *   ほかの着眼点のことばがあるとほとんど使わない連想には、消せる理由を提案する（suggested）
+ * - 消せる理由は、単元の辞書の決まり（問題文にきっかけのことばがあるもの）と、作る人がその問題で書いたもの。
+ *   決まりは、その問題で使う解き方（内蔵の問題の例・組み合わせ・骨組み・解答で使うもの）と、残す理由を書いた連想には付けない
  * - 問題に手で書いた連想や、先の着眼点で出した連想と同じもの（同じ言い方・同じ型）は出さない
  * 数えるときは、その問題自身の例は除く。
  */
-export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): FragmentPlan[] {
-  const problem = spotProblem(raw, lex);
+export function planProblem(raw: Problem, all: LexiconData = activeLexicon()): FragmentPlan[] {
+  const lex = unitLexicon(all, problemUnits(raw));
+  const problem = spotProblem(raw, all);
   const termed = termedFragments(problem, lex);
   const settings = new Map((problem.lexSettings ?? []).map((s) => [s.entry, s]));
   // 言い方の中心・型 → その連想の id（先に書いたもの・先に出したものを残す）
@@ -535,44 +503,43 @@ export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): F
     if (patternId && !patterns.has(patternId)) patterns.set(patternId, id);
   };
   for (const a of problem.associations) keep(a.title, a.patternId, a.id);
-  // 問題文の例に、この問題で使う解き方が書いてあれば（内蔵の問題）、消せる理由で「〜で考えられる」と言うのは、その解き方だけにする
-  const usedMethods = new Set(lex.examples.filter((x) => x.problem === problem.id).flatMap((x) => x.methods));
+  // この問題で使う解き方（内蔵の問題は例に書いてある）と、組み合わせ・骨組み・解答で使う連想には、決まりの消せる理由を付けない
+  const usedMethods = new Set(all.examples.filter((x) => x.problem === problem.id).flatMap((x) => x.methods));
+  const needed = neededThoughts(problem);
   return termed.map((f) => {
-    const others = termed.filter((g) => g.term.id !== f.term.id);
     const own = entriesOf(f.term.id, lex).filter((e) => methodOf(e.method, lex));
     const words = fragmentText(problem, f.id);
     const results: EntryResult[] = own.map((e) => {
       const m = methodOf(e.method, lex)!;
       const title = fillWords(entryTitle(e, lex), words);
+      const stat = chance(f.term.id, m.id, lex, problem.id);
       const same = titles.get(core(title)) ?? (m.patternId ? patterns.get(m.patternId) : undefined);
-      if (same) {
-        return { entry: e, title, stat: chance(f.term.id, m.id, lex, problem.id), outcome: { kind: "same", as: same } };
-      }
-      keep(title, m.patternId, lexId(f.id, e.id));
-      const { stat, base, all, low } = likelyOf(problem, f, m.id, others, lex);
+      if (same) return { entry: e, title, stat, outcome: { kind: "same", as: same } };
+      const id = lexId(f.id, e.id);
+      keep(title, m.patternId, id);
       const setting = settings.get(e.id);
-      const likely: Likely = { base, ...(setting?.size ? { size: setting.size } : {}) };
+      const likely: Likely = { base: round(logit(stat.p)), ...(setting?.size ? { size: setting.size } : {}) };
       const rejectedBy: Rejection[] = (setting?.rejectedBy ?? []).flatMap((r) => {
-        const id = resolveFragment(problem, r.fragmentId);
-        return id && id !== f.id ? [{ fragmentId: id, reason: r.reason }] : [];
-      });
-      // ほかの着眼点をすべて見つけても起こりにくいときだけ、消せる理由を提案する。
-      // 起こりやすくする着眼点もある（「選ぶ」でも「委員長」があれば順列）ときは、提案しない。
-      const suggested: Suggestion[] = (all <= POP_P ? low : []).map(({ g, s }) => {
-        // 同じことばのほかの連想のうち、g があるときにいちばんよく使うもの（この問題で使う解き方が分かっていれば、その中から）
-        const best = own
-          .filter((o) => o !== e && (usedMethods.size === 0 || usedMethods.has(o.method)))
-          .map((o) => ({ title: fillWords(entryTitle(o, lex), words), ...chanceWith(f.term.id, g.term.id, o.method, PRIOR, lex, problem.id) }))
-          .filter((o) => o.k > s.k)
-          .sort((a, b) => b.k - a.k)[0];
-        return { fragmentId: g.id, ...popSuggestion(f.term, g.term, wordName(problem, g), title, s, best) };
+        const at = resolveFragment(problem, r.fragmentId);
+        return at && at !== f.id ? [{ fragmentId: at, reason: r.reason }] : [];
       });
       const keepReason = setting?.keepReason?.trim();
+      const ruled: Rejection[] =
+        keepReason || usedMethods.has(m.id) || needed.has(id)
+          ? []
+          : lex.rules
+              .filter((r) => r.method === m.id)
+              .flatMap((r) => {
+                const clue = termed.find((g) => g.term.id === r.term);
+                return clue && clue.id !== f.id && !rejectedBy.some((x) => x.fragmentId === clue.id)
+                  ? [{ fragmentId: clue.id, reason: r.reason }]
+                  : [];
+              });
       return {
         entry: e,
         title,
         stat,
-        outcome: { kind: "shown", likely, rejectedBy, ...(keepReason ? { keepReason } : {}), suggested },
+        outcome: { kind: "shown", likely, rejectedBy, ruled, ...(keepReason ? { keepReason } : {}) },
       };
     });
     // 出すもの（起こりやすい順）、出さないものの順
@@ -585,9 +552,10 @@ export function planProblem(raw: Problem, lex: LexiconData = activeLexicon()): F
  * 問題文の辞書のことばを押せるようにし（spotProblem）、辞書のことばにひも付いた着眼点に、辞書の連想を足す
  * （出方は planProblem で決める）。
  */
-export function expandProblem(raw: Problem, lex: LexiconData = activeLexicon()): Problem {
-  const problem = spotProblem(raw, lex);
-  const plan = planProblem(problem, lex);
+export function expandProblem(raw: Problem, all: LexiconData = activeLexicon()): Problem {
+  const lex = unitLexicon(all, problemUnits(raw));
+  const problem = spotProblem(raw, all);
+  const plan = planProblem(problem, all);
   if (plan.length === 0) return problem;
   const termed = termedFragments(problem, lex);
   // 手で書いた連想も、同じ型の解き方が着眼点のことばの連想にあれば、その起こりやすさの大きさで出す
@@ -600,7 +568,7 @@ export function expandProblem(raw: Problem, lex: LexiconData = activeLexicon()):
   });
   const extra: Association[] = [];
   // 問題文の例に、この問題で使う解き方が書いてあれば、辞書の連想が解答で使うものかが分かる
-  const examples = lex.examples.filter((x) => x.problem === raw.id);
+  const examples = all.examples.filter((x) => x.problem === raw.id);
   const usedMethods = new Set(examples.flatMap((x) => x.methods));
   // 同じ連想が思い浮かぶ、ほかの着眼点（連想の id → 着眼点）
   const also = new Map<string, string[]>();
@@ -622,7 +590,9 @@ export function expandProblem(raw: Problem, lex: LexiconData = activeLexicon()):
         title: r.title,
         detail: fillWords(entryDetail(r.entry, lex), fragmentText(problem, f.fragmentId)),
         ...(m?.graph ? { graph: m.graph } : {}),
-        ...(r.outcome.rejectedBy.length > 0 ? { rejectedBy: r.outcome.rejectedBy } : {}),
+        ...(r.outcome.rejectedBy.length + r.outcome.ruled.length > 0
+          ? { rejectedBy: [...r.outcome.rejectedBy, ...r.outcome.ruled] }
+          : {}),
         ...(r.outcome.keepReason ? { keepReason: r.outcome.keepReason } : {}),
         ...(examples.length > 0 ? { used: usedMethods.has(r.entry.method) } : {}),
         likely: r.outcome.likely,
@@ -654,7 +624,7 @@ export interface SettingIssue {
 export function checkLexSettings(raw: Problem, lex: LexiconData = activeLexicon()): SettingIssue[] {
   const problem = spotProblem(raw, lex);
   const shown = new Map<string, string>();
-  for (const f of planProblem(problem, lex)) {
+  for (const f of planProblem(raw, lex)) {
     for (const r of f.results) if (r.outcome.kind === "shown") shown.set(r.entry.id, f.fragmentId);
   }
   const used = new Set(lex.examples.filter((x) => x.problem === raw.id).flatMap((x) => x.methods));
@@ -752,12 +722,11 @@ export function termProfile(termId: string, lex: LexiconData = activeLexicon()):
   return { n: mine.length, methods, together, similar };
 }
 
-/** ほかのことばと一緒のとき、ある連想の解き方を使う割合がどう変わるか（よく使う・あまり使わない・ほとんど使わない＝消せる理由の提案）。大きさは変えない。 */
+/** ほかのことばと一緒のとき、ある連想の解き方を使う割合がどう変わるか（よく使う・あまり使わない。決まりを書くときの目安）。大きさは変えない。 */
 export interface EntryEffect {
   term: Term;
   stat: Stat;
   shift: number;
-  pops: boolean;
 }
 
 export function entryEffects(entry: LexEntry, lex: LexiconData = activeLexicon()): EntryEffect[] {
@@ -769,7 +738,7 @@ export function entryEffects(entry: LexEntry, lex: LexiconData = activeLexicon()
     .map((t) => {
       const stat = chanceWith(entry.term, t.id, entry.method, base.p, lex);
       const w = shift(base.p, stat.p);
-      return { term: t, stat, shift: w, pops: stat.n >= POP_MIN && stat.p <= POP_P && w < 0 };
+      return { term: t, stat, shift: w };
     })
     .filter((x) => Math.abs(x.shift) >= 0.3)
     .sort((a, b) => b.shift - a.shift);
@@ -789,6 +758,7 @@ export function validateLexicon(lex: LexiconData = activeLexicon()): string[] {
   seen(lex.terms, "ことば");
   seen(lex.entries, "連想");
   seen(lex.examples, "問題文の例");
+  seen(lex.rules ?? [], "決まり");
   const methodIds = new Set(lex.methods.map((m) => m.id));
   const termById = new Map(lex.terms.map((t) => [t.id, t]));
   for (const m of lex.methods) {
@@ -822,6 +792,32 @@ export function validateLexicon(lex: LexiconData = activeLexicon()): string[] {
     const pair = `${e.term} ${e.method}`;
     if (pairs.has(pair)) errors.push(`${name}：同じことばに、同じ解き方の連想が2つあります。`);
     pairs.add(pair);
+    if (!Array.isArray(e.units) || e.units.length === 0 || e.units.some((u) => u.trim() === "")) {
+      errors.push(`${name}：どの単元の辞書に入れるかを選んでください。`);
+    }
+  }
+  for (const r of lex.rules ?? []) {
+    const t = termById.get(r.term);
+    const m = lex.methods.find((x) => x.id === r.method);
+    const name = `決まり「${t?.label ?? "？"}があれば${m?.title ?? "？"}は使わない」（${r.unit}）`;
+    if (!t) errors.push(`${name}：きっかけのことばがありません。`);
+    if (!m) errors.push(`${name}：解き方がありません。`);
+    if (r.reason.trim() === "") errors.push(`${name}：理由を書いてください。`);
+    const inUnit = (e: LexEntry) => e.units.includes(r.unit);
+    if (t && !lex.entries.some((e) => e.term === r.term && inUnit(e))) {
+      errors.push(`${name}：きっかけのことばが、この単元の辞書にありません（問題文で見つからない）。`);
+    }
+    if (m && !lex.entries.some((e) => e.method === r.method && inUnit(e))) {
+      errors.push(`${name}：この単元の辞書に、この解き方の連想がありません。`);
+    }
+    if (lex.entries.some((e) => e.term === r.term && e.method === r.method && inUnit(e))) {
+      errors.push(`${name}：きっかけのことば自身から、この解き方が出ます。`);
+    }
+    // 決まりに合わない例（この単元で、きっかけのことばがあって、その解き方を使う問題文の例）があれば、決まりか例がまちがっている
+    const against = corpusOf(lex).docs.filter((d) => d.terms.has(r.term) && d.methods.has(r.method) && docUnit(lex, d.id) === r.unit);
+    if (against.length > 0) {
+      errors.push(`${name}：きっかけのことばがあって、この解き方を使う問題文の例があります（${against.map((d) => d.problem ?? d.id).join("、")}）。`);
+    }
   }
   lex.examples.forEach((x, i) => {
     const name = `問題文の例${i + 1}`;
@@ -830,6 +826,7 @@ export function validateLexicon(lex: LexiconData = activeLexicon()): string[] {
       errors.push(`${name}：内蔵の問題（${x.problem}）がありません。`);
     } else if (!text) errors.push(`${name}：問題文がありません。`);
     if (x.methods.length === 0) errors.push(`${name}：使う解き方を選んでください。`);
+    if (x.problem === undefined && !x.unit?.trim()) errors.push(`${name}：単元を入れてください。`);
     for (const m of x.methods) if (!methodIds.has(m)) errors.push(`${name}：ない解き方（${m}）を使っています。`);
     for (const t of x.terms ?? []) if (!termById.has(t)) errors.push(`${name}：ないことば（${t}）を使っています。`);
   });

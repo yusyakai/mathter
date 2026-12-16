@@ -3,7 +3,7 @@ import { builtinLexicon } from "./data/lexicon";
 import file from "./data/lexicon.json?raw";
 import { problems } from "./data/problems";
 import { planProblem, spotProblem, validateLexicon, type EntryOutcome } from "./lexicon";
-import { affectedProblems, exampleName, lexiconChanges, outcomeText, termUses } from "./lexiconDiff";
+import { affectedProblems, exampleName, lexiconChanges, outcomeText, sameOutcome, termUses } from "./lexiconDiff";
 import { formatLexicon, parseLexicon } from "./lexiconStore";
 import type { LexiconData } from "./types";
 
@@ -14,18 +14,18 @@ function withEntry(id: string, patch: object): LexiconData {
   return { ...builtinLexicon, entries: builtinLexicon.entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) };
 }
 
-/** 2次関数の最大・最小を微分で求める例を、n問足した辞書。 */
-function withDerivativeExamples(n: number): LexiconData {
+/** 2次関数の単元で、最小値を1つの文字で表して求める例を、n問足した辞書。 */
+function withOneVarExamples(n: number): LexiconData {
   const added = Array.from({ length: n }, (_, i) => ({
     id: `x-test-${i + 1}`,
-    text: `2次関数 $y=x^2-${2 * i + 4}x+1$ の最小値を、増減を調べて求めよ。`,
-    methods: ["m-derivative"],
+    unit: "数学Ⅰ 2次関数",
+    text: `$x+y=${i + 2}$ のとき、$x^2+y^2$ の最小値を求めよ。`,
+    methods: ["m-one-var"],
   }));
   return { ...builtinLexicon, examples: [...builtinLexicon.examples, ...added] };
 }
 
-const rejectors = (o: EntryOutcome | undefined) => (o?.kind === "shown" ? o.rejectedBy.map((r) => r.fragmentId) : []);
-const proposals = (o: EntryOutcome | undefined) => (o?.kind === "shown" ? o.suggested.map((r) => r.fragmentId) : []);
+const ruledBy = (o: EntryOutcome | undefined) => (o?.kind === "shown" ? o.ruled.map((r) => r.fragmentId) : []);
 
 describe("辞書のファイル", () => {
   it("src/data/lexicon.json は、画面から書き出したファイルと同じ形（1つ1行）になっている", () => {
@@ -53,10 +53,11 @@ describe("問題での出方", () => {
     const plan = planProblem(problem, builtinLexicon);
     const maxmin = plan.find((f) => f.term.id === "t-maxmin")!;
     const outcome = (id: string) => maxmin.results.find((r) => r.entry.id === id)!.outcome;
-    expect(rejectors(outcome("maxmin.derivative"))).toContain("f1");
+    // 「定義域」（f3）があるので、単元の辞書の決まりで消せる
+    expect(ruledBy(outcome("maxmin.no-extreme"))).toContain("f3");
     // 問題に手で書いた「平方完成」（a1）と同じ
     expect(outcome("maxmin.complete-square")).toEqual({ kind: "same", as: "a1" });
-    expect(outcomeText(outcome("maxmin.derivative"), problem)).toMatch(/^小さく出る。.*「2次関数」.*があるので消せる（消せる理由を書いた）$/);
+    expect(outcomeText(outcome("maxmin.no-extreme"), problem)).toMatch(/^小さく出る。「.+」があるので消せる（辞書の決まり）$/);
     expect(outcomeText(outcome("maxmin.complete-square"), problem)).toBe("出ない（問題に同じ連想が書いてある）");
   });
 
@@ -68,28 +69,36 @@ describe("問題での出方", () => {
     expect(outcomeText(venn.outcome, problem, set.fragmentId)).toMatch(/^「.+」の連想と同じなので、まとめて出す/);
   });
 
-  it("問題文の例を足すと、変わった問題と、前の出方が分かる（消せる理由の提案は変わるが、問題に書いた消せる理由は変わらない）", () => {
-    const changed = withDerivativeExamples(4);
+  it("問題文の例を足すと、変わった問題と、前の出方が分かる（大きさが変わる）", () => {
+    const changed = withOneVarExamples(6);
     expect(validateLexicon(changed)).toEqual([]);
     const ids = affectedProblems(problems, builtinLexicon, changed).map((p) => p.id);
     expect(ids).toContain("quadratic-min");
+    // ほかの単元の問題は、2次関数の単元の例では変わらない
     expect(ids).not.toContain("trig-cosine-area");
+    expect(ids).not.toContain("amgm-min");
     const use = termUses([byId("quadratic-min")], "t-maxmin", changed, builtinLexicon)[0];
-    const diff = use.results.find((r) => r.entryId === "maxmin.derivative")!;
-    // 2次関数でも微分を使う例が増えたので、「2次関数」があっても、消せる理由を提案しなくなる
-    expect(proposals(diff.before)).toContain("f1");
-    expect(proposals(diff.outcome)).not.toContain("f1");
-    // 問題に書いた消せる理由は、辞書を変えても変わらない（提案が変わったので、作る人が見直す）
-    expect(rejectors(diff.outcome)).toContain("f1");
+    const one = use.results.find((r) => r.entryId === "maxmin.one-var")!;
+    expect(one.before).toBeDefined();
+    expect(sameOutcome(one.before, one.outcome)).toBe(false);
   });
 
   it("連想の言い方を直すと、その連想が出る問題だけが変わる", () => {
-    const changed = withEntry("maxmin.derivative", { title: "微分してみる" });
+    const changed = withEntry("maxmin.one-var", { title: "1つの文字にする" });
     const ids = affectedProblems(problems, builtinLexicon, changed).map((p) => p.id);
     expect(ids).toContain("quadratic-min");
     expect(ids).not.toContain("trig-cosine-area");
     const use = termUses([byId("quadratic-min")], "t-maxmin", changed)[0];
-    expect(use.results.map((r) => r.title)).toContain("微分してみる");
+    expect(use.results.map((r) => r.title)).toContain("1つの文字にする");
+  });
+
+  it("辞書の決まりを足すと、その単元の、きっかけのことばがある問題だけが変わる", () => {
+    const rule = { id: "r-test", unit: "数学Ⅰ 2次関数", term: "t-quadfn", method: "m-one-var", reason: "2次関数なので、もう1つの文字で表されている。" };
+    const changed = { ...builtinLexicon, rules: [...builtinLexicon.rules, rule] };
+    const ids = affectedProblems(problems, builtinLexicon, changed).map((p) => p.id);
+    expect(ids).toContain("quadratic-min");
+    expect(ids).not.toContain("quadratic-word-area");
+    expect(ids).not.toContain("probability-at-least");
   });
 });
 
@@ -100,9 +109,10 @@ describe("辞書の変更点", () => {
       terms: builtinLexicon.terms,
       entries: [
         ...withEntry("maxmin.derivative", { title: "微分してみる" }).entries.filter((e) => e.id !== "maxmin.amgm"),
-        { id: "quadfn.new1", term: "t-quadfn", method: "m-new-1" },
+        { id: "quadfn.new1", term: "t-quadfn", method: "m-new-1", units: ["数学Ⅰ 2次関数"] },
       ],
-      examples: [...builtinLexicon.examples, { id: "x-new-1", text: "2次関数 $y=x^2$ の値の表をかけ。", methods: ["m-new-1"] }],
+      examples: [...builtinLexicon.examples, { id: "x-new-1", unit: "数学Ⅰ 2次関数", text: "2次関数 $y=x^2$ の値の表をかけ。", methods: ["m-new-1"] }],
+      rules: builtinLexicon.rules,
     };
     expect(lexiconChanges(builtinLexicon, next)).toEqual([
       { what: "解き方", kind: "足した", name: "表をかく" },

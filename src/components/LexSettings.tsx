@@ -1,4 +1,4 @@
-import { fragmentText, likelySize, resolveFragment, settingFragmentId, type FragmentPlan } from "../lexicon";
+import { fragmentText, likelySize, resolveFragment, type FragmentPlan } from "../lexicon";
 import type { BubbleSize, LexSetting, Problem } from "../types";
 import { Rich } from "./Rich";
 import { TextField } from "./TextField";
@@ -13,7 +13,6 @@ interface Props {
   plan: FragmentPlan;
   settings: LexSetting[];
   onSize: (entry: string, size: BubbleSize | undefined) => void;
-  onAdd: (entry: string, fragmentId: string, reason: string) => void;
   onReason: (entry: string, fragmentId: string, reason: string) => void;
   onRemove: (entry: string, fragmentId: string) => void;
   /** 残す理由を書く（undefined なら外す） */
@@ -22,10 +21,10 @@ interface Props {
 
 /**
  * ある着眼点のことばから出る辞書の連想を、起こりやすい順（一般的な大きさの順）に並べ、この問題での設定を決める。
- * 大きさは変えられる。辞書が提案する消せる理由は、作る人が「この理由を使う」を押したものだけを使う。
- * 解くのに使う連想には、残す理由を書ける。
+ * 大きさは変えられる。消せる理由は単元の辞書の決まりから付く（ここでは見るだけ。直すのは辞書）。
+ * 解くのに使う連想には、残す理由を書ける（書くと、決まりの消せる理由は付かない）。
  */
-export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, onRemove, onKeep }: Props) {
+export function LexSettings({ problem, plan, settings, onSize, onReason, onRemove, onKeep }: Props) {
   const shown = plan.results.flatMap((r) => (r.outcome.kind === "shown" ? [{ r, outcome: r.outcome }] : []));
   if (shown.length === 0) {
     return <p className="guide">この問題では、足される連想はありません（手で書いた連想と同じものは出しません）。</p>;
@@ -36,8 +35,6 @@ export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, 
         const setting = settings.find((s) => s.entry === r.entry.id);
         const general = likelySize({ base: outcome.likely.base });
         const confirmed = setting?.rejectedBy ?? [];
-        const at = new Set(confirmed.map((c) => resolveFragment(problem, c.fragmentId)));
-        const open = outcome.suggested.filter((s) => !at.has(s.fragmentId));
         const keep = setting?.keepReason;
         return (
           <li key={r.entry.id} data-entry={r.entry.id}>
@@ -95,25 +92,17 @@ export function LexSettings({ problem, plan, settings, onSize, onAdd, onReason, 
                 />
               </div>
             )}
-            {keep === undefined &&
-              open.map((s) => (
-                <div key={s.fragmentId} className="lex-proposal">
-                  <span>
-                    辞書の提案（きっかけ：「<Rich text={fragmentText(problem, s.fragmentId)} />」）：
-                    <Rich text={s.reason} />
-                    <span className="lex-evidence">
-                      根拠：
-                      <Rich text={s.evidence} />
-                    </span>
-                  </span>
-                  <button type="button" onClick={() => onAdd(r.entry.id, settingFragmentId(problem, s.fragmentId), s.reason)}>
-                    この理由を使う
-                  </button>
-                </div>
-              ))}
+            {outcome.ruled.map((x) => (
+              <div key={x.fragmentId} className="lex-proposal lex-ruled">
+                <span>
+                  辞書の決まりの消せる理由（きっかけ：「<Rich text={fragmentText(problem, x.fragmentId)} />」）：
+                  <Rich text={x.reason} />
+                </span>
+              </div>
+            ))}
             {keep === undefined && confirmed.length === 0 && (
               <button type="button" className="lex-keep-add" onClick={() => onKeep(r.entry.id, "")}>
-                ＋ 残す理由を書く（解くのに使うとき）
+                {outcome.ruled.length > 0 ? "＋ この問題では使う（残す理由を書く）" : "＋ 残す理由を書く（解くのに使うとき）"}
               </button>
             )}
           </li>

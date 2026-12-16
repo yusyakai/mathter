@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  addLexRejection,
   addMark,
   editLexReason,
   editText,
@@ -81,7 +80,6 @@ export function Editor({ problem }: { problem: Problem }) {
       plan={f}
       settings={draft.lexSettings}
       onSize={(entry, size) => update((d) => setLexSize(d, entry, size))}
-      onAdd={(entry, at, reason) => update((d) => addLexRejection(d, entry, at, reason))}
       onReason={(entry, at, reason) => update((d) => editLexReason(d, entry, at, reason))}
       onRemove={(entry, at) => update((d) => removeLexRejection(d, entry, at))}
       onKeep={(entry, reason) => update((d) => setLexKeepReason(d, entry, reason))}
@@ -91,6 +89,8 @@ export function Editor({ problem }: { problem: Problem }) {
   const blocking = list.filter((x) => x.blocking);
   const thoughts = [...draft.associations, ...draft.combinations];
   const units = [...new Set(patterns.map((p) => p.unit))];
+  /** 辞書のある単元（ほかの単元の辞書も使うときに選ぶ） */
+  const lexUnits = [...new Set(lex.entries.flatMap((e) => e.units))].sort();
 
   const markText = (id: string) => {
     const m = draft.marks.find((x) => x.id === id);
@@ -173,11 +173,33 @@ export function Editor({ problem }: { problem: Problem }) {
             onChange={(e) => update((d) => ({ ...d, unit: e.target.value }))}
           />
           <datalist id="units">
-            {units.map((u) => (
+            {[...new Set([...lexUnits, ...units])].map((u) => (
               <option key={u} value={u} />
             ))}
           </datalist>
         </label>
+        <fieldset className="field extra-units">
+          <legend className="field-label">
+            ほかの単元の辞書も使う（いくつもの単元にまたがる問題のときだけ。ふだんは、上の単元の辞書の連想だけが出ます）
+          </legend>
+          {lexUnits
+            .filter((u) => u !== draft.unit)
+            .map((u) => (
+              <label key={u} className="check">
+                <input
+                  type="checkbox"
+                  checked={(draft.extraUnits ?? []).includes(u)}
+                  onChange={(e) =>
+                    update((d) => ({
+                      ...d,
+                      extraUnits: e.target.checked ? [...(d.extraUnits ?? []), u] : (d.extraUnits ?? []).filter((x) => x !== u),
+                    }))
+                  }
+                />
+                {u}
+              </label>
+            ))}
+        </fieldset>
         {notes("basic")}
       </Step>
 

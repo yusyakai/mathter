@@ -11,10 +11,11 @@ import {
   fragmentText,
   methodOf,
   termOf,
+  unitLexicon,
   validateLexicon,
 } from "../lexicon";
 import { freshId, outcomeText, sameOutcome, termUses } from "../lexiconDiff";
-import type { LexEntry, LexExample, LexiconData, Method, Problem, Term } from "../types";
+import type { LexEntry, LexExample, LexiconData, LexRule, Method, Problem, Term } from "../types";
 import { Rich } from "./Rich";
 import { TextField } from "./TextField";
 
@@ -25,6 +26,11 @@ import { TextField } from "./TextField";
 
 const percent = (p: number) => `${Math.round(p * 100)}%`;
 const units = (items: { unit: string }[]) => [...new Set(items.map((x) => x.unit))];
+
+/** 辞書のある単元（連想の単元と、解き方の単元）。 */
+export function lexUnits(lex: LexiconData): string[] {
+  return [...new Set([...lex.entries.flatMap((e) => e.units), ...lex.methods.map((m) => m.unit)])].filter((u) => u.trim() !== "").sort();
+}
 
 /** 直した辞書で新しく出る問題点（もとからあるものは出さない）。 */
 function newErrors(before: LexiconData, after: LexiconData): string[] {
@@ -168,6 +174,7 @@ export function EntryForm({
   lex,
   entry,
   termId,
+  unit,
   methodId,
   problems,
   onSave,
@@ -177,6 +184,8 @@ export function EntryForm({
   /** 直す連想（足すときは undefined） */
   entry?: LexEntry;
   termId: string;
+  /** 足すときに入れる単元の辞書 */
+  unit?: string;
   /** 足すときに、はじめから選んでおく解き方 */
   methodId?: string;
   problems: Problem[];
@@ -187,6 +196,8 @@ export function EntryForm({
   const [method, setMethod] = useState(entry?.method ?? methodId ?? "");
   const [title, setTitle] = useState(entry?.title ?? "");
   const [detail, setDetail] = useState(entry?.detail ?? "");
+  const [units, setUnits] = useState<string[]>(entry?.units ?? (unit ? [unit] : []));
+  const allUnits = lexUnits(lex);
 
   const m = methodOf(method, lex);
   const id = entry?.id ?? freshId(`${term.replace(/^t-/, "")}.`, lex.entries.map((e) => e.id));
@@ -194,6 +205,7 @@ export function EntryForm({
     id,
     term,
     method,
+    units,
     ...(title.trim() !== "" ? { title: title.trim() } : {}),
     ...(detail.trim() !== "" ? { detail: detail.trim() } : {}),
   };
@@ -203,6 +215,7 @@ export function EntryForm({
   };
   const errors: string[] = [];
   if (!m) errors.push("解き方を選んでください。");
+  if (units.length === 0) errors.push("どの単元の辞書に入れるかを選んでください。");
   if (lex.entries.some((e) => e.id !== id && e.term === term && e.method === method)) {
     errors.push("このことばには、同じ解き方の連想がもうあります。");
   }
@@ -226,6 +239,19 @@ export function EntryForm({
         <span className="field-label">思い浮かぶ解き方</span>
         <MethodSelect lex={lex} value={method} label="解き方を選ぶ" onChange={setMethod} />
       </label>
+      <fieldset className="field extra-units">
+        <legend className="field-label">入れる単元の辞書（その単元の問題にだけ出ます）</legend>
+        {allUnits.map((u) => (
+          <label key={u} className="check">
+            <input
+              type="checkbox"
+              checked={units.includes(u)}
+              onChange={(e) => setUnits(e.target.checked ? [...units, u] : units.filter((x) => x !== u))}
+            />
+            {u}
+          </label>
+        ))}
+      </fieldset>
       {m && (
         <p className="guide">
           解き方の言い方：<Rich text={m.title} />。説明：<Rich text={m.detail} />
@@ -578,6 +604,7 @@ export function ExampleList({
  */
 export function ExamplesPanel({ lex, onSave }: { lex: LexiconData; onSave: (next: LexiconData) => void }) {
   const [text, setText] = useState("");
+  const [unit, setUnit] = useState("");
   const [extra, setExtra] = useState<string[]>([]);
   const [methods, setMethods] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -588,30 +615,31 @@ export function ExamplesPanel({ lex, onSave }: { lex: LexiconData; onSave: (next
   const suggested = [...new Set(words.flatMap((t) => entriesOf(t, lex).map((e) => e.method)))].filter((m) => methodOf(m, lex));
   const example: LexExample = {
     id: freshId("x-new-", lex.examples.map((x) => x.id)),
+    unit,
     text: text.trim(),
     ...(extra.length > 0 ? { terms: extra } : {}),
     methods,
   };
-  const ready = text.trim() !== "" && methods.length > 0;
+  const ready = text.trim() !== "" && methods.length > 0 && unit !== "";
   const next = useMemo<LexiconData | null>(
     () => (ready ? { ...lex, examples: [...lex.examples, example] } : null),
-    // example は text・extra・methods から作る
+    // example は text・unit・extra・methods から作る
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready, lex, text, extra, methods],
+    [ready, lex, text, unit, extra, methods],
   );
   /** 足すと変わる起こりやすさ（見つけたことばの連想ごと） */
   const changes = useMemo(() => {
     if (!next) return [];
     return words.flatMap((t) =>
       entriesOf(t, lex).flatMap((e) => {
-        const a = chance(t, e.method, lex);
-        const b = chance(t, e.method, next);
+        const a = chance(t, e.method, unitLexicon(lex, [unit]));
+        const b = chance(t, e.method, unitLexicon(next, [unit]));
         return Math.round(a.p * 100) === Math.round(b.p * 100) ? [] : [{ term: t, entry: e, a, b }];
       }),
     );
     // words は found・extra から作る
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [next, lex, found, extra]);
+  }, [next, lex, unit, found, extra]);
 
   const toggle = (m: string) => setMethods((ms) => (ms.includes(m) ? ms.filter((x) => x !== m) : [...ms, m]));
   const add = () => {
@@ -630,6 +658,17 @@ export function ExamplesPanel({ lex, onSave }: { lex: LexiconData; onSave: (next
         近さは、ここに足した問題文の例から計算します。問題文を貼り付けると、辞書のことばを自動で見つけます。解くときに使う解き方を選んで足すと、ことばと解き方の近さ・ことばどうしの近さが計算し直されます。問題集の問題文はそのまま写さず、数や設定を変えた類題にしてください。
       </p>
       {message && <p className="message">{message}</p>}
+      <label className="field">
+        <span className="field-label">単元（シャボン玉の大きさは、同じ単元の例で数えます）</span>
+        <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+          <option value="">選んでください</option>
+          {lexUnits(lex).map((u) => (
+            <option key={u} value={u}>
+              {u}
+            </option>
+          ))}
+        </select>
+      </label>
       <TextField label="問題文（数式は $ で囲む）" value={text} onChange={(v) => (setText(v), setMessage(""))} rows={3} tools />
       <div className="field">
         <span className="field-label">見つけたことば</span>
@@ -691,5 +730,142 @@ export function ExamplesPanel({ lex, onSave }: { lex: LexiconData; onSave: (next
         </button>
       </div>
     </details>
+  );
+}
+
+/**
+ * 単元の辞書の決まり：「この単元の問題で、問題文にことば○○があれば、解き方△△は使わない」と、生徒に見せる理由。
+ * 生徒がそのシャボン玉を消したときに理由として出る（その問題で使う解き方には付かない）。
+ */
+export function RulesPanel({ lex, unit, dev, onSave }: { lex: LexiconData; unit: string; dev: boolean; onSave: (next: LexiconData) => void }) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const rules = (lex.rules ?? []).filter((r) => r.unit === unit);
+  if (!dev && rules.length === 0) return null;
+  return (
+    <section className="panel lex-rules">
+      <h2>消せる理由の決まり（{rules.length}）</h2>
+      <p className="guide">
+        この単元の問題で、問題文にきっかけのことばがあるとき、その解き方のシャボン玉を生徒が消すと、理由が出ます（きっかけのことばが光ります）。その問題で使う解き方には付きません。
+      </p>
+      <ul className="lex-list">
+        {rules.map((r) =>
+          dev && editing === r.id ? (
+            <li key={r.id}>
+              <RuleForm lex={lex} unit={unit} rule={r} onSave={(n) => (onSave(n), setEditing(null))} onCancel={() => setEditing(null)} />
+            </li>
+          ) : (
+            <li key={r.id} className="lex-rule" data-rule={r.id}>
+              <span>
+                「<Rich text={termOf(r.term, lex)?.label ?? r.term} />」があれば
+                <span className="lex-chip">
+                  <Rich text={methodOf(r.method, lex)?.title ?? r.method} />
+                </span>
+                は使わない：<Rich text={r.reason} />
+              </span>
+              {dev && (
+                <button type="button" className="hint-button" onClick={() => setEditing(r.id)}>
+                  直す
+                </button>
+              )}
+            </li>
+          ),
+        )}
+      </ul>
+      {dev &&
+        (editing === "" ? (
+          <RuleForm lex={lex} unit={unit} onSave={(n) => (onSave(n), setEditing(null))} onCancel={() => setEditing(null)} />
+        ) : (
+          <button type="button" className="hint-button" onClick={() => setEditing("")}>
+            ＋ 決まりを足す
+          </button>
+        ))}
+    </section>
+  );
+}
+
+function RuleForm({
+  lex,
+  unit,
+  rule,
+  onSave,
+  onCancel,
+}: {
+  lex: LexiconData;
+  unit: string;
+  rule?: LexRule;
+  onSave: (next: LexiconData) => void;
+  onCancel: () => void;
+}) {
+  const [term, setTerm] = useState(rule?.term ?? "");
+  const [method, setMethod] = useState(rule?.method ?? "");
+  const [reason, setReason] = useState(rule?.reason ?? "");
+  const ul = unitLexicon(lex, [unit]);
+  const methods = [...new Set(ul.entries.map((e) => e.method))].flatMap((id) => methodOf(id, lex) ?? []);
+  const built: LexRule = {
+    id: rule?.id ?? freshId(`r-`, (lex.rules ?? []).map((r) => r.id)),
+    unit,
+    term,
+    method,
+    reason: reason.trim(),
+  };
+  const next: LexiconData = {
+    ...lex,
+    rules: rule ? (lex.rules ?? []).map((r) => (r.id === rule.id ? built : r)) : [...(lex.rules ?? []), built],
+  };
+  const errors = [
+    ...(term === "" ? ["きっかけのことばを選んでください。"] : []),
+    ...(method === "" ? ["使わない解き方を選んでください。"] : []),
+    ...(reason.trim() === "" ? ["理由を書いてください。"] : []),
+    ...(term && method ? newErrors(lex, next) : []),
+  ];
+  const remove = () => {
+    if (rule && window.confirm("この決まりを辞書から消しますか？")) onSave({ ...lex, rules: (lex.rules ?? []).filter((r) => r.id !== rule.id) });
+  };
+  return (
+    <div className="lex-form">
+      <label className="field">
+        <span className="field-label">きっかけのことば（問題文にこれがあれば）</span>
+        <select value={term} onChange={(e) => setTerm(e.target.value)}>
+          <option value="">選んでください</option>
+          {ul.terms.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.label.replace(/\$/g, "")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">使わない解き方</span>
+        <select value={method} onChange={(e) => setMethod(e.target.value)}>
+          <option value="">選んでください</option>
+          {methods.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.title.replace(/\$/g, "")}
+            </option>
+          ))}
+        </select>
+      </label>
+      <TextField
+        label="理由（生徒がこのシャボン玉を消したときに出る。問題文のことばと連想だけで分かるように）"
+        rows={2}
+        value={reason}
+        placeholder="例：問題文に「2次関数」があるので、「平方完成」で考えられる。"
+        onChange={setReason}
+      />
+      <Issues errors={errors} />
+      <div className="card-actions">
+        <button type="button" className="primary" disabled={errors.length > 0} onClick={() => onSave(next)}>
+          {rule ? "直す" : "足す"}
+        </button>
+        <button type="button" onClick={onCancel}>
+          やめる
+        </button>
+        {rule && (
+          <button type="button" onClick={remove}>
+            消す
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

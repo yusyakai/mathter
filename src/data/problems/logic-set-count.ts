@@ -197,33 +197,5 @@ export const setCount: Problem = {
         "c3"
       ]
     }
-  ],
-  "lexSettings": [
-    {
-      "entry": "integer.count-ends",
-      "rejectedBy": [
-        {
-          "fragmentId": "f1",
-          "reason": "問題文に「倍数」があるときは、「端に注意して数える」はほとんど使わない。"
-        },
-        {
-          "fragmentId": "f2",
-          "reason": "問題文に「倍数」があるときは、「端に注意して数える」はほとんど使わない。"
-        }
-      ]
-    },
-    {
-      "entry": "integer.bound",
-      "rejectedBy": [
-        {
-          "fragmentId": "f1",
-          "reason": "問題文に「倍数」があるときは、「範囲をしぼる」はほとんど使わない。"
-        },
-        {
-          "fragmentId": "f2",
-          "reason": "問題文に「倍数」があるときは、「範囲をしぼる」はほとんど使わない。"
-        }
-      ]
-    }
   ]
 };

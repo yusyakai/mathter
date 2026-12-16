@@ -31,6 +31,8 @@ export interface Draft {
   id: string;
   title: string;
   unit: string;
+  /** ほかに使う単元（その単元の辞書の連想も出る） */
+  extraUnits: string[];
   text: string;
   marks: Mark[];
   associations: Association[];
@@ -41,11 +43,15 @@ export interface Draft {
   lexSettings: LexSetting[];
 }
 
+/** ほかに使う単元（主な単元と同じもの・空のものは除く）。 */
+const extraOf = (d: Draft) => [...new Set(d.extraUnits ?? [])].filter((u) => u.trim() !== "" && u !== d.unit);
+
 export function emptyDraft(id: string): Draft {
   return {
     id,
     title: "",
     unit: "",
+    extraUnits: [],
     text: "",
     marks: [],
     associations: [],
@@ -88,6 +94,7 @@ export function toProblem(d: Draft): Problem {
     id: d.id,
     title: d.title,
     unit: d.unit,
+    ...(extraOf(d).length > 0 ? { extraUnits: extraOf(d) } : {}),
     segments,
     fragments: d.marks.map((m, i) => ({ id: m.id, priority: i + 1, ...(m.term ? { term: m.term } : {}) })),
     associations: d.associations.map(withWrittenReasons),
@@ -125,6 +132,7 @@ export function fromProblem(p: Problem): Draft {
     id: p.id,
     title: p.title,
     unit: p.unit,
+    extraUnits: p.extraUnits ?? [],
     text: p.segments.map((s) => s.text).join(""),
     marks,
     associations: p.associations,

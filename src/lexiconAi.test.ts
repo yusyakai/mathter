@@ -28,7 +28,7 @@ const current: Current = {
     { id: "m-complete-square", unit: "数学Ⅰ 2次関数", title: "平方完成", detail: "頂点が分かる形にする。" },
     { id: "m-derivative", unit: "数学Ⅱ", title: "微分", detail: "増減を調べる。" },
   ],
-  entries: [{ term: "t-maxmin", method: "m-complete-square" }],
+  entries: [{ term: "t-maxmin", method: "m-complete-square", units: ["数学Ⅰ 2次関数"] }],
   patterns: [{ id: "complete-square", unit: "数学Ⅰ 2次関数", trigger: "2次関数", idea: "平方完成" }],
 };
 
@@ -58,7 +58,7 @@ const example = (over: Partial<Additions["examples"][number]> = {}) => ({
 });
 
 const additions = (over: Partial<Additions> = {}): Additions => ({
-  version: "v3",
+  version: "v4",
   unit: "数学Ⅰ 2次関数",
   terms: [{ id: "new:cut", label: "切り取る線分", unit: "数学Ⅰ 2次関数", aliases: ["切り取る線分"] }],
   methods: [{ id: "new:root-diff", unit: "数学Ⅰ 2次関数", title: "交点の差で長さ", detail: "2つの解の差を考える。" }],
@@ -150,7 +150,7 @@ describe("資料から辞書を作る道具", () => {
     const rival = { name: "AI", add, lex, check: checkAdditions(add, current, qs), score: predict(lex, casesOfAdditions(add)) };
     const now = currentLexicon(current);
     const report = compareReport(current.unit, qs, now, predict(now, []), [rival]);
-    const part = report.split("## 資料の問いでの出方")[1].split("## 消せる理由の提案")[0];
+    const part = report.split("## 資料の問いでの出方")[1].split("## 辞書の決まりの候補")[0];
     expect(part).toContain("### 共テ-R7本-1A-2-(2)");
     // 1問あたりの数のまとめ（AIは ✓ の割合も）
     expect(part).toMatch(/\| 今の辞書 \| [\d.]+ \| [\d.]+ \| [\d.]+ \| [\d.]+ \| — \| — \| — \| — \|$/m);
@@ -237,17 +237,23 @@ describe("資料から辞書を作る道具", () => {
     expect(errors).toContain("出してはいけないことば「○○高校」");
   });
 
-  it("予測テスト：使う解き方は大きく出て、使わない解き方は、ほかのことばで消せる理由の提案になる", () => {
+  it("予測テスト：使う解き方は大きく出る。使わない解き方は、辞書の決まりがあれば消せる", () => {
     const add = additions({
       terms: [],
       methods: [],
-      entries: [{ term: "t-maxmin", method: "m-derivative" }],
+      entries: [
+        { term: "t-maxmin", method: "m-derivative" },
+        { term: "t-quadfn", method: "m-complete-square" },
+      ],
       examples: [1, 2, 3, 4].map((n) =>
         example({ source: `自作-01-問${n}`, text: `2次関数 $y=x^2+${n}x$ の最小値を求めよ。`, tempting: [{ method: "m-derivative", why: "" }] }),
       ),
     });
     const lex = withAdditions(currentLexicon(current), add);
     const s = predict(lex, casesOfAdditions(add));
-    expect(s).toMatchObject({ cases: 4, used: 4, usedShown: 4, usedLarge: 4, usedPopped: 0, tempting: 4, temptingPopped: 4 });
+    expect(s).toMatchObject({ cases: 4, used: 4, usedShown: 4, usedLarge: 4, usedPopped: 0, tempting: 4, temptingShown: 4, temptingPopped: 0 });
+    const rule = { id: "r-1", unit: "数学Ⅰ 2次関数", term: "t-quadfn", method: "m-derivative", reason: "2次関数なので平方完成で足りる。" };
+    const ruled = predict({ ...lex, rules: [rule] }, casesOfAdditions(add));
+    expect(ruled).toMatchObject({ usedPopped: 0, temptingPopped: 4 });
   });
 });

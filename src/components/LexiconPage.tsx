@@ -9,13 +9,14 @@ import {
   LARGE_P,
   SMALL_P,
   termProfile,
+  unitLexicon,
   validateLexicon,
   type Stat,
 } from "../lexicon";
 import { affectedProblems, lexiconChanges } from "../lexiconDiff";
 import { discardDraft, draftIsStale, formatLexicon, parseLexicon, saveDraft, useDevState } from "../lexiconStore";
 import type { LexEntry, LexiconData, Problem, Term } from "../types";
-import { EntryForm, ExampleList, ExamplesPanel, Impact, MethodsPanel, TermForm } from "./LexiconForms";
+import { EntryForm, ExampleList, ExamplesPanel, Impact, lexUnits, MethodsPanel, RulesPanel, TermForm } from "./LexiconForms";
 import { Rich } from "./Rich";
 
 /** 単元へ飛ぶ（画面の切り替えに # を使っているので、ふつうのリンクの代わりにスクロールする） */
@@ -53,21 +54,25 @@ function Meter({ stat }: { stat: Stat }) {
 const label = (t: Term) => `「${t.label.replace(/\$/g, "")}」`;
 
 /**
- * ほかのことばと一緒のとき、この解き方を使う割合がどう変わるか（例から数えた事実）。
- * シャボン玉の大きさは変えない。ほとんど使わないものは「消せる理由の提案」として、問題を作る画面に出る。
+ * ほかのことばと一緒のとき、この解き方を使う割合がどう変わるか（同じ単元の例から数えた事実。決まりを書くときの目安）。
+ * シャボン玉の大きさは変えない。この解き方の消せる理由の決まりも見せる。
  */
 function Effects({ entry, lex }: { entry: LexEntry; lex: LexiconData }) {
   const effects = useMemo(() => entryEffects(entry, lex), [entry, lex]);
   const grow = effects.filter((x) => x.shift > 0);
-  const shrink = effects.filter((x) => x.shift < 0 && !x.pops);
-  const pop = effects.filter((x) => x.pops);
-  if (effects.length === 0) return null;
+  const shrink = effects.filter((x) => x.shift < 0);
+  const rules = (lex.rules ?? []).filter((r) => r.method === entry.method);
+  if (effects.length === 0 && rules.length === 0) return null;
+  const termLabel = (id: string) => {
+    const t = lex.terms.find((x) => x.id === id);
+    return t ? label(t) : id;
+  };
   return (
     <ul className="lex-effects">
       {grow.length > 0 && <li className="is-grow">{grow.map((x) => label(x.term)).join("")}と一緒だと、よく使う</li>}
       {shrink.length > 0 && <li className="is-shrink">{shrink.map((x) => label(x.term)).join("")}と一緒だと、あまり使わない</li>}
-      {pop.length > 0 && (
-        <li className="is-pop">{pop.map((x) => label(x.term)).join("")}と一緒だと、ほとんど使わない（消せる理由の提案）</li>
+      {rules.length > 0 && (
+        <li className="is-pop">{rules.map((r) => termLabel(r.term)).join("")}があれば使わない（消せる理由の決まり）</li>
       )}
     </ul>
   );
@@ -177,11 +182,13 @@ function DevBar({ lex, edited, problems }: { lex: LexiconData; edited: boolean; 
 }
 
 type Editing =
-  | { kind: "entry"; id?: string; term: string; method?: string }
+  | { kind: "entry"; id?: string; term: string; method?: string; unit: string }
   | { kind: "term"; id?: string; unit: string };
 
 interface TermPanelProps {
   term: Term;
+  /** この単元の辞書として見せる */
+  unit: string;
   lex: LexiconData;
   dev: boolean;
   problems: Problem[];
@@ -192,19 +199,21 @@ interface TermPanelProps {
 }
 
 /** ことば1つ：連想（解き方）ごとの起こりやすさ、ほかのことばによる変化、一緒に出ることば、もとにした例。 */
-function TermPanel({ term: t, lex, dev, problems, before, editing, setEditing, save }: TermPanelProps) {
+function TermPanel({ term: t, unit, lex: all, dev, problems, before, editing, setEditing, save }: TermPanelProps) {
   const [impact, setImpact] = useState(false);
+  // この単元の辞書（連想・問題文の例・決まりは、この単元のものだけ）
+  const lex = useMemo(() => unitLexicon(all, [unit]), [all, unit]);
   const profile = useMemo(() => termProfile(t.id, lex), [t.id, lex]);
   const examples = useMemo(() => {
     const ids = new Set((corpusOf(lex).byTerm.get(t.id) ?? []).map((d) => d.id));
     return lex.examples.filter((x) => ids.has(x.id));
   }, [t.id, lex]);
   const is = (e: Editing) => JSON.stringify(e) === JSON.stringify(editing);
-  const termEdit: Editing = { kind: "term", id: t.id, unit: t.unit };
-  const newEntry: Editing = { kind: "entry", term: t.id };
+  const termEdit: Editing = { kind: "term", id: t.id, unit };
+  const newEntry: Editing = { kind: "entry", term: t.id, unit };
   const linked = profile.methods.filter((m) => m.entry);
   const unlinked = profile.methods.filter((m) => !m.entry);
-  const removeExample = (id: string) => save({ ...lex, examples: lex.examples.filter((x) => x.id !== id) });
+  const removeExample = (id: string) => save({ ...all, examples: all.examples.filter((x) => x.id !== id) });
 
   return (
     <section className="panel lex-term" data-term={t.id}>
@@ -229,16 +238,16 @@ function TermPanel({ term: t, lex, dev, problems, before, editing, setEditing, s
           </button>
         </div>
       )}
-      {dev && is(termEdit) && <TermForm lex={lex} term={t} unit={t.unit} problems={problems} onSave={save} onCancel={() => setEditing(null)} />}
-      {dev && impact && <Impact problems={problems} termId={t.id} lex={lex} before={before} />}
+      {dev && is(termEdit) && <TermForm lex={all} term={t} unit={t.unit} problems={problems} onSave={save} onCancel={() => setEditing(null)} />}
+      {dev && impact && <Impact problems={problems} termId={t.id} lex={all} before={before} />}
       <ul className="lex-entries">
         {linked.map(({ entry, stat }) => {
           const e = entry!;
-          const entryEdit: Editing = { kind: "entry", id: e.id, term: t.id };
+          const entryEdit: Editing = { kind: "entry", id: e.id, term: t.id, unit };
           return (
             <li key={e.id} className="lex-entry">
               {dev && is(entryEdit) ? (
-                <EntryForm lex={lex} entry={e} termId={t.id} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
+                <EntryForm lex={all} entry={e} termId={t.id} problems={problems} onSave={save} onCancel={() => setEditing(null)} />
               ) : (
                 <>
                   <div className="lex-entry-head">
@@ -261,11 +270,12 @@ function TermPanel({ term: t, lex, dev, problems, before, editing, setEditing, s
             </li>
           );
         })}
-        {dev && editing?.kind === "entry" && !editing.id && editing.term === t.id && (
+        {dev && editing?.kind === "entry" && !editing.id && editing.term === t.id && editing.unit === unit && (
           <li className="lex-entry">
             <EntryForm
-              lex={lex}
+              lex={all}
               termId={t.id}
+              unit={unit}
               methodId={editing.method}
               problems={problems}
               onSave={save}
@@ -289,7 +299,7 @@ function TermPanel({ term: t, lex, dev, problems, before, editing, setEditing, s
                 <button
                   type="button"
                   className="hint-button"
-                  onClick={() => setEditing({ kind: "entry", term: t.id, method: method.id })}
+                  onClick={() => setEditing({ kind: "entry", term: t.id, method: method.id, unit })}
                 >
                   連想に足す
                 </button>
@@ -317,7 +327,7 @@ function TermPanel({ term: t, lex, dev, problems, before, editing, setEditing, s
       {examples.length > 0 && (
         <details className="lex-example-box">
           <summary>もとにした問題文の例（{examples.length}問）</summary>
-          <ExampleList lex={lex} examples={examples} onRemove={dev ? removeExample : undefined} />
+          <ExampleList lex={all} examples={examples} onRemove={dev ? removeExample : undefined} />
         </details>
       )}
     </section>
@@ -335,7 +345,13 @@ export function LexiconPage() {
   const custom = useCustomProblems();
   const problems = useMemo(() => [...builtinProblems, ...custom], [custom]);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const units = [...new Set(lex.terms.map((t) => t.unit))];
+  // 単元ごとの辞書。連想のない（まだ足したばかりの）ことばは、ことばの単元に出す
+  const withEntries = new Set(lex.entries.map((e) => e.term));
+  const units = [...new Set([...lexUnits(lex), ...lex.terms.filter((t) => !withEntries.has(t.id)).map((t) => t.unit)])];
+  const termsOf = (unit: string) =>
+    lex.terms.filter((t) =>
+      withEntries.has(t.id) ? lex.entries.some((e) => e.term === t.id && e.units.includes(unit)) : t.unit === unit,
+    );
 
   const save = (next: LexiconData) => {
     saveDraft(next);
@@ -345,10 +361,10 @@ export function LexiconPage() {
   return (
     <main className="page">
       <p className="guide">
-        よく出ることばごとに、思い浮かぶ解き方をまとめた辞書です。問題を作るとき、着眼点をここのことばにひも付けるだけで、連想のシャボン玉が自動で出ます。ことばは、問題文に書いてある言い方のまま（「並べる」「選ぶ」「接線」など）にしています。
+        単元ごとに、よく出ることばと、そこから思い浮かぶ解き方をまとめた辞書です。問題には、その問題の単元の辞書の連想だけが出ます（ほかの単元の解き方は出ません）。問題文の中の辞書のことばは自動で押せるようになり、連想のシャボン玉が出ます。ことばは、問題文に書いてある言い方のまま（「並べる」「選ぶ」「接線」など）にしています。
       </p>
       <p className="guide">
-        起こりやすさは手で決めず、問題文の例（いま{lex.examples.length}問）から数えます。あることばが出てくる例のうち、その解き方を使った割合が大きいほど、シャボン玉は大きく出ます。この大きさはそのことばの一般的な大きさで、問題の中のほかのことばでは変わりません（問題を作る人が、問題ごとに変えられます）。ほかのことばと一緒だとほとんど使わない解き方には「消せる理由」を提案し、使うかどうかは問題を作る人が確かめて決めます（シャボン玉は、ことばを押しても自動では消えません。生徒が自分で消し、そのとき理由が出ます）。例を足すたびに計算し直します（生成AIが、たくさんの文章から、ことばどうしの近さを作るのと似た考え方です）。
+        起こりやすさは手で決めず、同じ単元の問題文の例（いま全部で{lex.examples.length}問）から数えます。あることばが出てくる例のうち、その解き方を使った割合が大きいほど、シャボン玉は大きく出ます。この大きさはそのことばの一般的な大きさで、問題の中のほかのことばでは変わりません（問題を作る人が、問題ごとに変えられます）。シャボン玉は、ことばを押しても自動では消えません。生徒が自分で消したとき、単元ごとの「消せる理由の決まり」（問題文に○○があれば、△△は使わない）にあたれば、その理由が出ます。決まりを直すと、その単元のすべての問題で直ります。
       </p>
       {dev && <DevBar lex={lex} edited={!!draft} problems={problems} />}
       {dev && <ExamplesPanel lex={lex} onSave={saveDraft} />}
@@ -363,12 +379,12 @@ export function LexiconPage() {
       {units.map((unit, ui) => (
         <section key={unit} id={`lex-${ui}`} className="lex-unit">
           <h2 className="page-heading">{unit}</h2>
-          {lex.terms
-            .filter((t) => t.unit === unit)
-            .map((t) => (
+          <RulesPanel lex={lex} unit={unit} dev={dev} onSave={saveDraft} />
+          {termsOf(unit).map((t) => (
               <TermPanel
                 key={t.id}
                 term={t}
+                unit={unit}
                 lex={lex}
                 dev={dev}
                 problems={problems}

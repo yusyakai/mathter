@@ -110,7 +110,10 @@ export interface SkeletonStep {
 export interface Problem {
   id: string;
   title: string;
+  /** 単元。その単元の辞書の連想が出る */
   unit: string;
+  /** ほかに使う単元（いくつもの単元にまたがる問題）。その単元の辞書の連想も出る */
+  extraUnits?: string[];
   segments: TextSegment[];
   fragments: Fragment[];
   associations: Association[];
@@ -125,8 +128,8 @@ export interface Problem {
 export type BubbleSize = "small" | "medium" | "large";
 
 /**
- * 辞書から出る連想の、この問題での設定。作る人が、問題を作る画面で辞書の提案を見て決める。
- * 辞書は消せる理由を提案するだけで、使うかどうかは決めない（ここに書いたものだけを使う）。
+ * 辞書から出る連想の、この問題での設定。作る人が、問題を作る画面で決める。
+ * 単元の辞書の決まり（`LexRule`）から付く消せる理由は、残す理由を書くと使わなくなる。
  */
 export interface LexSetting {
   /** 辞書の連想の id（`src/data/lexicon.json` の entries） */
@@ -138,7 +141,7 @@ export interface LexSetting {
    * 辞書のことばの着眼点は `w:ことばのid` と書く（作る人がそのことばの着眼点を書いていれば、それにあたる）
    */
   rejectedBy?: Rejection[];
-  /** この問題を解くのに使うので、残しておく理由（`Association.keepReason` と同じ） */
+  /** この問題を解くのに使うので、残しておく理由（`Association.keepReason` と同じ）。書くと、辞書の決まりの消せる理由は使わない */
   keepReason?: RichText;
 }
 
@@ -190,6 +193,8 @@ export interface LexEntry {
   id: string;
   term: string;
   method: string;
+  /** この連想が入っている単元の辞書。問題の単元の辞書にある連想だけが出る */
+  units: string[];
   /** このことばのときだけの言い方（省くと、解き方のもの） */
   title?: RichText;
   detail?: RichText;
@@ -201,6 +206,8 @@ export interface LexEntry {
  */
 export interface LexExample {
   id: string;
+  /** 単元（内蔵の問題なら省く。その問題の単元になる）。シャボン玉の大きさは、同じ単元の例で数える */
+  unit?: string;
   /** 問題文（内蔵の問題なら省いて problem を書く） */
   text?: RichText;
   /** 内蔵の問題の id（問題文と着眼点のことばは、その問題からとる） */
@@ -219,6 +226,23 @@ export interface LexiconData {
   terms: Term[];
   entries: LexEntry[];
   examples: LexExample[];
+  rules: LexRule[];
+}
+
+/**
+ * 単元の辞書の決まり：その単元の問題で、問題文にことば term があれば、解き方 method は使わない。
+ * 生徒がその解き方のシャボン玉を消したとき、reason が消せる理由として出る（term のことばが光る）。
+ * その問題で使う解き方や、作る人が残す理由を書いた連想には付かない。
+ */
+export interface LexRule {
+  id: string;
+  unit: string;
+  /** きっかけのことば */
+  term: string;
+  /** 使わない解き方 */
+  method: string;
+  /** 生徒に見せる理由。問題文のことばと連想だけで分かる書き方にする */
+  reason: RichText;
 }
 
 /**

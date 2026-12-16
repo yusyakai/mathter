@@ -294,6 +294,7 @@ export function fromAiDraft(
       id,
       title: str(v.title),
       unit: str(v.unit),
+      extraUnits: [],
       text,
       marks,
       associations,

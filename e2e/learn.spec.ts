@@ -14,15 +14,21 @@ import {
   turnOnJudge,
 } from "./helpers";
 
-test("連想辞書のページで、ことばごとの解き方と起こりやすさ、ほかのことばと一緒のときの消せる理由の提案が見られる", async ({ page }) => {
+test("連想辞書のページで、単元ごとに、ことばの解き方と起こりやすさ、消せる理由の決まりが見られる", async ({ page }) => {
   await page.goto("/#/edit");
   await page.getByRole("link", { name: "連想辞書" }).first().click();
-  const diff = page.locator('.lex-term[data-term="t-maxmin"] .lex-entry').filter({ has: page.locator(".lex-chip", { hasText: "微分" }) });
-  await expect(diff.locator(".lex-value")).toContainText("問のうち");
-  await expect(diff.locator(".lex-effects .is-pop")).toContainText("「2次関数」");
+  const quad = page.locator(".lex-unit").filter({ has: page.getByRole("heading", { name: "数学Ⅰ 2次関数", exact: true }) });
+  const replace = quad.locator('.lex-term[data-term="t-maxmin"] .lex-entry').filter({ has: page.locator(".lex-chip", { hasText: "置きかえ" }) });
+  await expect(replace.locator(".lex-value")).toContainText("問のうち");
+  await expect(quad.locator(".lex-rules")).toContainText("かたまりを置きかえなくても");
+  // 2次関数の単元の辞書に「微分」はない（数学Ⅱ 微分法の単元の辞書にある）
+  await expect(quad.locator('.lex-term[data-term="t-maxmin"] .lex-chip', { hasText: "微分" })).toHaveCount(0);
+  const diffUnit = page.locator(".lex-unit").filter({ has: page.getByRole("heading", { name: "数学Ⅱ 微分法", exact: true }) });
+  await expect(diffUnit.locator('.lex-term[data-term="t-maxmin"] .lex-chip', { hasText: "微分" })).toHaveCount(1);
   // ことばは問題文の言い方のまま（「並べる」と「選ぶ」は別のことば）
-  await expect(page.locator('.lex-term[data-term="t-arrange"] h2')).toContainText("並べる");
-  await expect(page.locator('.lex-term[data-term="t-choose"] h2')).toContainText("選ぶ");
+  const counting = page.locator(".lex-unit").filter({ has: page.getByRole("heading", { name: "数学Ａ 場合の数と確率", exact: true }) });
+  await expect(counting.locator('.lex-term[data-term="t-arrange"] h2')).toContainText("並べる");
+  await expect(counting.locator('.lex-term[data-term="t-choose"] h2')).toContainText("選ぶ");
 });
 
 test("問題一覧から問題を開ける", async ({ page }) => {
@@ -55,8 +61,8 @@ test("着眼点をタップすると連想がシャボン玉で浮かび、起�
 }) => {
   await page.goto("/#/p/quadratic-min");
   await fragment(page, "f4").click(); // 最小値
-  const diff = candidate(page, "L:f4:maxmin.derivative");
-  await expect(diff).toHaveText("微分（増減を調べる）");
+  const diff = candidate(page, "L:f4:maxmin.replace");
+  await expect(diff).toHaveText("置きかえて2次関数にする");
   // 大きさは、問題文の例から数えた起こりやすさで決まる
   await expect(diff).toHaveAttribute("data-size", "small");
   await expect(candidate(page, "L:f4:maxmin.no-extreme")).toHaveText("存在しないこともある");
@@ -87,25 +93,21 @@ test("消した理由を確かめる：消すと、消せる理由が出て、�
   await page.goto("/#/p/quadratic-min");
   await expect(page.getByRole("button", { name: "消した理由を確かめる：オン" })).toHaveAttribute("aria-pressed", "true");
   await fragment(page, "f4").click(); // 最小値
-  await candidate(page, "L:f4:maxmin.derivative").dblclick();
+  await candidate(page, "L:f4:maxmin.replace").dblclick();
   const reason = page.locator(".ghost-reason");
   await expect(reason).toContainText("消してOK");
-  await expect(reason).toContainText("問題文に「2次関数」があるので、「平方完成」で考えられる。");
+  await expect(reason).toContainText("かたまりを置きかえなくても、平方完成で調べられる。");
   // 消したすぐあとの吹き出しは「OK」で閉じる（「もどす」は、跡をタップしたときに出す）
   await expect(reason.getByRole("button", { name: "OK" })).toBeVisible();
   await expect(reason.getByRole("button", { name: "もどす" })).toHaveCount(0);
   // まだ押していなくても、きっかけのことば（2次関数）が光る
   await expect(fragment(page, "f1")).toHaveClass(/is-highlighted/);
-  // 理由が いくつもあるときは、はじめは1つだけ。「ほかの理由」で開く
-  await reason.getByRole("button", { name: /ほかの理由/ }).click();
-  await expect(reason.locator(".verdict-text")).toHaveCount(2);
-  await expect(fragment(page, "f2")).toHaveClass(/is-highlighted/);
   // ほかの所をタップすると閉じて、光も消える
   await page.locator(".problem-panel .guide").click();
   await expect(reason).toHaveCount(0);
   await expect(fragment(page, "f1")).not.toHaveClass(/is-highlighted/);
   // 跡をタップすると、もう一度出る（こんどは「もどす」）。吹き出しをタップしても閉じる
-  await page.locator('[data-ghost="L:f4:maxmin.derivative"]').click();
+  await page.locator('[data-ghost="L:f4:maxmin.replace"]').click();
   await expect(reason).toContainText("消してOK");
   await expect(reason.getByRole("button", { name: "もどす" })).toBeVisible();
   await expect(reason.getByRole("button", { name: "OK" })).toHaveCount(0);
@@ -133,11 +135,11 @@ test("消した理由を確かめる：オフにすると、消しても理由�
   await mode.click();
   await expect(mode).toHaveText("消した理由を確かめる：オフ");
   await fragment(page, "f4").click();
-  await candidate(page, "L:f4:maxmin.derivative").dblclick();
+  await candidate(page, "L:f4:maxmin.replace").dblclick();
   await expect(page.locator(".ghost-reason")).toHaveCount(0);
   await expect(fragment(page, "f1")).not.toHaveClass(/is-highlighted/);
   // 跡をタップすると「もどす」だけが出る
-  await page.locator('[data-ghost="L:f4:maxmin.derivative"]').click();
+  await page.locator('[data-ghost="L:f4:maxmin.replace"]').click();
   await expect(page.locator(".ghost-reason")).toContainText("自分で消しました。");
   await expect(page.locator(".ghost-reason")).not.toContainText("消してOK");
   await expect(page.locator(".ghost-reason").getByRole("button", { name: "もどす" })).toBeVisible();

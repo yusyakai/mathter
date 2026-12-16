@@ -1,7 +1,7 @@
 import katex from "katex";
 import { patterns as appPatterns } from "./data/patterns";
 import { problems as builtinProblems } from "./data/problems";
-import { findTerms, likelySize, normText, planProblem, problemText, termHits, wordSpans } from "./lexicon";
+import { exampleUnit, findTerms, likelySize, normText, planProblem, problemText, termHits, wordSpans } from "./lexicon";
 import type { EntryResult } from "./lexicon";
 import type { LexEntry, LexiconData, Method, Pattern, Problem, Term } from "./types";
 import { mathRanges } from "./words";
@@ -13,7 +13,7 @@ import { mathRanges } from "./words";
  */
 
 /** いまの指示（prompt.md）の版。 */
-export const PROMPT_VERSION = "v3";
+export const PROMPT_VERSION = "v4";
 /** どの単元にも置くことば。 */
 export const CROSS_UNIT = "単元をまたぐことば";
 
@@ -200,9 +200,10 @@ export function exportCurrent(lex: LexiconData, patterns: Pattern[], unit: strin
     })),
     entries: lex.entries
       .filter((e) => termIds.has(e.term) && methodIds.has(e.method))
-      .map(({ term, method, title, detail }) => ({
+      .map(({ term, method, units, title, detail }) => ({
         term,
         method,
+        units: [...units],
         ...(title !== undefined ? { title } : {}),
         ...(detail !== undefined ? { detail } : {}),
       })),
@@ -268,8 +269,9 @@ export function currentLexicon(c: Current): LexiconData {
   return {
     methods: c.methods.map((m) => ({ ...m })),
     terms: c.terms.map((t) => ({ ...t, aliases: [...t.aliases] })),
-    entries: c.entries.map((e) => ({ id: entryIdOf(e.term, e.method), ...e })),
+    entries: c.entries.map((e) => ({ id: entryIdOf(e.term, e.method), ...e, units: [...(e.units ?? [c.unit])] })),
     examples: [],
+    rules: [],
   };
 }
 
@@ -297,22 +299,28 @@ export function withAdditions(base: LexiconData, add: Additions): LexiconData {
   }
   const entries = [...base.entries];
   for (const e of add.entries) {
-    if (entries.some((x) => x.term === e.term && x.method === e.method)) continue;
+    // 今の辞書にある連想は、この単元の辞書にも入れる
+    const k = entries.findIndex((x) => x.term === e.term && x.method === e.method);
+    if (k >= 0) {
+      if (!entries[k].units.includes(add.unit)) entries[k] = { ...entries[k], units: [...entries[k].units, add.unit] };
+      continue;
+    }
     let id = entryIdOf(e.term, e.method);
     for (let n = 2; entries.some((x) => x.id === id); n++) id = `${entryIdOf(e.term, e.method)}-${n}`;
-    entries.push({ id, ...e });
+    entries.push({ id, ...e, units: [add.unit] });
   }
   const examples = [
     ...base.examples,
     ...add.examples.map((x, i) => ({
       id: `add-${i + 1}`,
+      unit: add.unit,
       text: x.text,
       ...(x.terms && x.terms.length > 0 ? { terms: x.terms } : {}),
       methods: x.methods,
       source: x.source,
     })),
   ];
-  return { methods, terms, entries, examples };
+  return { methods, terms, entries, examples, rules: base.rules ?? [] };
 }
 
 // ---- 確かめ ----
@@ -473,6 +481,7 @@ export function checkAdditions(
     methods: [],
     entries: [],
     examples: [],
+    rules: [],
     terms: [{ id: "x", label: "", unit: "", aliases: [alias] }],
   });
 
@@ -593,14 +602,15 @@ export function checkAdditions(
   const hasEntry = (term: string, method: string) => lex.entries.some((e) => e.term === term && e.method === method);
 
   // 連想
-  const pairs = new Set(current.entries.map((e) => `${e.term} ${e.method}`));
+  // この単元の辞書にもうある連想（ほかの単元の辞書だけにある連想は、この単元の辞書にも入れる）
+  const pairs = new Set(current.entries.filter((e) => (e.units ?? [current.unit]).includes(current.unit)).map((e) => `${e.term} ${e.method}`));
   add.entries.forEach((e, i) => {
     const where = `連想「${termName(e.term)} → ${methodName(e.method)}」`;
     if (!termById.has(e.term)) err("entry", i, where, `ないことば（${e.term}）です。`);
     if (!methodById.has(e.method)) err("entry", i, where, `ない解き方（${e.method}）です。`);
     const pair = `${e.term} ${e.method}`;
     if (pairs.has(pair)) {
-      warn("entry", i, where, "今の辞書か、足す分の前のほうに、もうあります。");
+      warn("entry", i, where, "この単元の辞書か、足す分の前のほうに、もうあります。");
       return;
     }
     pairs.add(pair);
@@ -638,7 +648,7 @@ export function checkAdditions(
       if (x.methods.includes(t.method)) err("example", i, where, `「${methodName(t.method)}」が、使った解き方と使わない解き方の両方にあります。`);
       if (!t.why.trim()) warn("example", i, where, `使わない解き方「${methodName(t.method)}」に理由がありません。`);
       if (![...d.terms].some((term) => hasEntry(term, t.method))) {
-        err("example", i, where, `使わない解き方「${methodName(t.method)}」が、この例のどのことばからの連想にもありません（消せる理由の提案になりません）。`);
+        err("example", i, where, `使わない解き方「${methodName(t.method)}」が、この例のどのことばからの連想にもありません（辞書の決まりで消せるようになりません）。`);
       }
     }
     for (const t of x.terms ?? []) if (!termById.has(t)) err("example", i, where, `ないことば（${t}）を使っています。`);
@@ -688,6 +698,8 @@ export interface PredictCase {
   /** 辞書の中の例の id（隠す例） */
   id: string;
   label: string;
+  /** その問題の単元（この単元の辞書で出す） */
+  unit: string;
   text: string;
   terms: string[];
   methods: string[];
@@ -696,10 +708,10 @@ export interface PredictCase {
 
 export interface CaseResult {
   label: string;
-  /** 使う解き方のうち、出なかったもの・消せる理由を提案したもの */
+  /** 使う解き方のうち、出なかったもの・辞書の決まりで消せるとしたもの */
   missing: string[];
   popped: string[];
-  /** 使わない解き方のうち、出たのに消せる理由を提案しなかったもの */
+  /** 使わない解き方のうち、出たのに辞書の決まりで消せないもの */
   kept: string[];
   bubbles: number;
 }
@@ -720,11 +732,11 @@ export interface PredictScore {
 }
 
 /** 例の問題文を、着眼点のない問題にする（辞書のことばは、アプリと同じく自動で押せる所になる）。 */
-function asProblem(text: string, terms: string[]): Problem {
+function asProblem(text: string, terms: string[], unit: string): Problem {
   return {
     id: "__held_out__",
     title: "",
-    unit: "",
+    unit,
     segments: [{ text }],
     fragments: terms.map((t, i) => ({ id: `f-${i + 1}`, priority: i + 1, term: t })),
     associations: [],
@@ -736,8 +748,8 @@ function asProblem(text: string, terms: string[]): Problem {
 
 /**
  * 予測テスト：例を1つずつ隠し、残りの例から数えた辞書で、その問題文のシャボン玉を出す。
- * 使う解き方が出るか・大きいか（一般的な大きさ）・消せる理由の提案にしていないか、使わない解き方を消せる理由の提案にしたかを数える。
- * 消せる理由を使うのは作る人が確かめたものだけなので、ここでは、ことばをすべて見つけて提案をすべて入れたときで数える。
+ * 使う解き方が出るか・大きいか（一般的な大きさ）・辞書の決まりで消せるとしていないか、使わない解き方を決まりで消せるとしたかを数える。
+ * ことばをすべて見つけたときで数える（決まりのきっかけのことばも、みな見つけてある）。
  */
 export function predict(lex: LexiconData, cases: PredictCase[]): PredictScore {
   const s: PredictScore = {
@@ -756,15 +768,15 @@ export function predict(lex: LexiconData, cases: PredictCase[]): PredictScore {
   };
   for (const c of cases) {
     const rest: LexiconData = { ...lex, examples: lex.examples.filter((x) => x.id !== c.id) };
-    const plan = planProblem(asProblem(c.text, c.terms), rest);
+    const plan = planProblem(asProblem(c.text, c.terms, c.unit), rest);
     const results = plan.flatMap((f) => f.results);
     const shown = (m: string): EntryResult[] => results.filter((r) => r.entry.method === m && r.outcome.kind === "shown");
     const appears = (m: string) => results.some((r) => r.entry.method === m);
     const isLarge = (m: string) => shown(m).some((r) => r.outcome.kind === "shown" && likelySize(r.outcome.likely) === "large");
-    // 消せる理由の提案にしたのは、出したシャボン玉に、見つけた着眼点で消せる理由の提案があるとき（ことばをすべて見つけているので、相手はみな見つけてある）
+    // 辞書の決まりで消せるのは、出したシャボン玉に、見つけた着眼点の決まりの消せる理由があるとき（ことばをすべて見つけているので、きっかけはみな見つけてある）
     const isPopped = (m: string) => {
       const rs = shown(m);
-      return rs.length > 0 && rs.every((r) => r.outcome.kind === "shown" && r.outcome.suggested.length > 0);
+      return rs.length > 0 && rs.every((r) => r.outcome.kind === "shown" && r.outcome.ruled.length > 0);
     };
     const title = (m: string) => lex.methods.find((x) => x.id === m)?.title ?? m;
     const r: CaseResult = { label: c.label, missing: [], popped: [], kept: [], bubbles: 0 };
@@ -789,7 +801,7 @@ export function predict(lex: LexiconData, cases: PredictCase[]): PredictScore {
       if (isPopped(m)) s.temptingPopped++;
       else r.kept.push(title(m));
     }
-    // 提案をすべて入れたときに残るシャボン玉と、そのうち大きいもの
+    // 決まりで消せるものを消したときに残るシャボン玉と、そのうち大きいもの
     const left = [...new Set(results.filter((x) => x.outcome.kind === "shown").map((x) => x.entry.method))].filter((m) => !isPopped(m));
     r.bubbles = left.length;
     s.bubbles += left.length;
@@ -808,6 +820,7 @@ export function casesOfAdditions(add: Additions): PredictCase[] {
   return add.examples.map((x, i) => ({
     id: `add-${i + 1}`,
     label: x.source,
+    unit: add.unit,
     text: x.text,
     terms: x.terms ?? [],
     methods: x.methods,
@@ -822,10 +835,10 @@ export function scoreRows(s: PredictScore): [string, string][] {
   return [
     ["使う解き方が出た", pct(s.usedShown, s.used)],
     ["使う解き方が大きく出た", pct(s.usedLarge, s.used)],
-    ["使う解き方を、消せる理由の提案にした（低いほどよい）", pct(s.usedPopped, s.used)],
-    ["使わない解き方を、消せる理由の提案にした（高いほどよい）", pct(s.temptingPopped, s.tempting)],
+    ["使う解き方を、辞書の決まりで消せるとした（低いほどよい）", pct(s.usedPopped, s.used)],
+    ["使わない解き方を、辞書の決まりで消せるとした（高いほどよい）", pct(s.temptingPopped, s.tempting)],
     ["大きいシャボン玉のうち、使う解き方", pct(s.largeUsed, s.large)],
-    ["1問あたりに残るシャボン玉（提案をすべて入れたとき）", s.cases === 0 ? "—" : (s.bubbles / s.cases).toFixed(1)],
+    ["1問あたりに残るシャボン玉（決まりで消せるものを消したとき）", s.cases === 0 ? "—" : (s.bubbles / s.cases).toFixed(1)],
   ];
 }
 
@@ -851,11 +864,11 @@ export function checkReport(name: string, add: Additions, result: CheckResult, s
   ];
   const bad = score.results.filter((r) => r.missing.length > 0 || r.popped.length > 0);
   if (bad.length > 0) {
-    lines.push("成績の悪い問い（使う解き方が出ない・消せる理由の提案にした）", "");
+    lines.push("成績の悪い問い（使う解き方が出ない・決まりで消せるとした）", "");
     for (const r of bad) {
       const parts = [
         r.missing.length > 0 ? `出ない：${r.missing.join("、")}` : "",
-        r.popped.length > 0 ? `消せる理由の提案：${r.popped.join("、")}` : "",
+        r.popped.length > 0 ? `決まりで消せる：${r.popped.join("、")}` : "",
       ].filter((p) => p !== "");
       lines.push(`- ${r.label}：${parts.join("／")}`);
     }
@@ -936,7 +949,7 @@ function entryLine(lex: LexiconData, terms: string[]): string {
   return rows.map((r) => `${r.title}${mark(r.p)}`).join("・") || "（連想なし）";
 }
 
-/** 消せる理由の提案の一覧：ことばAの解き方Mを、ことばBがあると消せる候補にする組（例が3問以上あり、そこで15%以下）。 */
+/** 辞書の決まりの候補：ことばAの解き方Mを、ことばBがあると使わない組（例が3問以上あり、そこで15%以下）。決まりにするかは人が確かめる。 */
 function popRules(lex: LexiconData, terms: Set<string>): string[] {
   const docs = lex.examples.map((x) => ({ terms: new Set([...findTerms(x.text ?? "", lex), ...(x.terms ?? [])]), methods: new Set(x.methods) }));
   const label = (id: string) => lex.terms.find((t) => t.id === id)?.label ?? id;
@@ -952,7 +965,7 @@ function popRules(lex: LexiconData, terms: Set<string>): string[] {
       const p = (k + 2 * base) / (both.length + 2);
       if (both.length >= 3 && p <= 0.15) {
         const title = e.title ?? lex.methods.find((m) => m.id === e.method)?.title ?? e.method;
-        rules.push({ text: `「${label(e.term)}」の「${title}」は、「${label(b)}」で消せる理由の提案（${both.length}問のうち${k}問で使う）`, n: both.length });
+        rules.push({ text: `「${label(e.term)}」の「${title}」は、「${label(b)}」があれば使わない候補（${both.length}問のうち${k}問で使う）`, n: both.length });
       }
     }
   }
@@ -963,7 +976,7 @@ interface QuestionBubbles {
   words: string;
   kept: string;
   popped: string;
-  /** 数（押せることば・残る玉・そのうち大きい玉・消せる理由の提案の玉、✓ の解き方の数と、そのうち大きく残る・消せる理由の提案・出ない数） */
+  /** 数（押せることば・残る玉・そのうち大きい玉・決まりで消せる玉、✓ の解き方の数と、そのうち大きく残る・決まりで消せる・出ない数） */
   n: { words: number; kept: number; large: number; largeUsed: number; popped: number; used: number; usedLarge: number; usedPopped: number; usedMissing: number };
 }
 
@@ -972,11 +985,11 @@ const SIZE_RANK = { large: 0, medium: 1, small: 2 } as const;
 const cellText = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
 /**
- * 問題文で辞書のことばをすべて見つけ、消せる理由の提案をすべて入れたときの、押せることば・残るシャボン玉（大きい順）・
- * 消せる理由の提案のシャボン玉。used の解き方に ✓ を付ける。
+ * 問題文で辞書のことばをすべて見つけたときの、押せることば・残るシャボン玉（大きい順）・
+ * 辞書の決まりで消せるシャボン玉。used の解き方に ✓ を付ける。
  */
-function bubblesOf(lex: LexiconData, text: string, used: Set<string>): QuestionBubbles {
-  const plan = planProblem(asProblem(text, []), lex);
+function bubblesOf(lex: LexiconData, text: string, used: Set<string>, unit: string): QuestionBubbles {
+  const plan = planProblem(asProblem(text, [], unit), lex);
   const word = new Map(plan.map((f) => [f.fragmentId, f.term.label]));
   const kept: { s: string; rank: number; method: string }[] = [];
   const popped: { s: string; method: string }[] = [];
@@ -986,8 +999,8 @@ function bubblesOf(lex: LexiconData, text: string, used: Set<string>): QuestionB
       appears.add(r.entry.method);
       if (r.outcome.kind !== "shown") continue;
       const tick = used.has(r.entry.method) ? "✓" : "";
-      if (r.outcome.suggested.length > 0) {
-        popped.push({ s: `${r.title}${tick}（${r.outcome.suggested.map((x) => `「${word.get(x.fragmentId) ?? ""}」`).join("")}で）`, method: r.entry.method });
+      if (r.outcome.ruled.length > 0) {
+        popped.push({ s: `${r.title}${tick}（${r.outcome.ruled.map((x) => `「${word.get(x.fragmentId) ?? ""}」`).join("")}で）`, method: r.entry.method });
       } else {
         const size = likelySize(r.outcome.likely);
         kept.push({ s: `${r.title}${SIZE_MARK[size]}${tick}`, rank: SIZE_RANK[size], method: r.entry.method });
@@ -1143,12 +1156,12 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
     "資料の問いの文で、辞書のことばをすべて見つけたときのシャボン玉。◎ 大きい、○ ふつう、△ 小さい。✓ は、そのAIがその問いの例で使うとした解き方。AIの辞書は、その問いから作った例を除いて数えた（ほかの問いの例だけで決まる出方）。",
     "",
   );
-  const nowRows = questions.map((q) => bubblesOf(now, withoutFigures(q.text), new Set()));
+  const nowRows = questions.map((q) => bubblesOf(now, withoutFigures(q.text), new Set(), unit));
   const rivalRows = rivals.map((r) =>
     questions.map((q) => {
       const held: LexiconData = { ...r.lex, examples: r.lex.examples.filter((x) => x.source !== q.label) };
       const used = new Set(r.add.examples.filter((x) => x.source === q.label).flatMap((x) => x.methods));
-      return bubblesOf(held, withoutFigures(q.text), used);
+      return bubblesOf(held, withoutFigures(q.text), used, unit);
     }),
   );
   // どの辞書も同じ資料の問いで数えるので、AIどうし・今の辞書とくらべられる
@@ -1156,9 +1169,9 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
   const avg = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => (total(rows, f) / Math.max(1, rows.length)).toFixed(1);
   const share = (rows: QuestionBubbles[], f: (n: QuestionBubbles["n"]) => number) => pct(total(rows, f), total(rows, (n) => n.used));
   lines.push(
-    "1問あたりの数（資料の問いで数えたので、辞書どうしでくらべられる）。大きさは一般的な大きさで、残る玉は、消せる理由の提案をすべて入れたとき。✓ の割合は、そのAIが使うとした解き方のうち、大きく残る・消せる理由の提案にした・出ないもの。最後の列は、大きい玉のうち ✓ のもの。",
+    "1問あたりの数（資料の問いで数えたので、辞書どうしでくらべられる）。大きさは一般的な大きさで、残る玉は、決まりで消せるものを消したとき。✓ の割合は、そのAIが使うとした解き方のうち、大きく残る・決まりで消せる・出ないもの。最後の列は、大きい玉のうち ✓ のもの。",
     "",
-    "| 辞書 | 押せることば | 残る玉 | うち大きい玉 | 消せる理由の提案 | ✓が大きく残る | ✓が消せる理由の提案 | ✓が出ない | 大きい玉のうち✓ |",
+    "| 辞書 | 押せることば | 残る玉 | うち大きい玉 | 決まりで消せる | ✓が大きく残る | ✓が決まりで消せる | ✓が出ない | 大きい玉のうち✓ |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...[["今の辞書", nowRows] as const, ...rivals.map((r, i) => [r.name, rivalRows[i]] as const)].map(([name, rows]) => {
       const ticks =
@@ -1170,15 +1183,15 @@ export function compareReport(unit: string, questions: SourceQuestion[], now: Le
     "",
   );
   questions.forEach((q, k) => {
-    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | 消せる理由の提案 |", "| --- | --- | --- | --- |");
+    lines.push(`### ${q.label}`, "", "| 辞書 | 押せることば | 残るシャボン玉 | 決まりで消せる |", "| --- | --- | --- | --- |");
     const put = (name: string, x: QuestionBubbles) => lines.push(`| ${[name, x.words, x.kept, x.popped].map(cellText).join(" | ")} |`);
     put("今の辞書", nowRows[k]);
     rivals.forEach((r, i) => put(r.name, rivalRows[i][k]));
     lines.push("");
   });
 
-  // 消せる理由の提案
-  lines.push("## 消せる理由の提案（例から言えるもの）", "");
+  // 辞書の決まりの候補
+  lines.push("## 辞書の決まりの候補（例から言えるもの。決まりにするかは人が確かめる）", "");
   const nowRules = popRules(now, unitTermIds);
   lines.push(`### 今の辞書（${nowRules.length}）`, "", ...nowRules.map((x) => `- ${x}`), "");
   rivals.forEach((r) => {
@@ -1212,5 +1225,5 @@ export function casesOfLexicon(lex: LexiconData, unit: string): PredictCase[] {
   return lex.examples
     .filter((x) => x.text !== undefined)
     .filter((x) => findTerms(x.text!, lex).some((t) => ids.has(t)) || (x.terms ?? []).some((t) => ids.has(t)))
-    .map((x) => ({ id: x.id, label: x.id, text: x.text!, terms: x.terms ?? [], methods: x.methods, tempting: [] }));
+    .map((x) => ({ id: x.id, label: x.id, unit: exampleUnit(x) ?? unit, text: x.text!, terms: x.terms ?? [], methods: x.methods, tempting: [] }));
 }

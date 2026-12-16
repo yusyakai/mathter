@@ -24,6 +24,7 @@ import {
   spotProblem,
   suggestTerm,
   termProfile,
+  unitLexicon,
   validateLexicon,
   wordSpans,
 } from "./lexicon";
@@ -40,11 +41,11 @@ function expectMath(text: string, where: string) {
   });
 }
 
-/** ことばだけの着眼点でできた、ためしの問題 */
-const trial = (pairs: [string, string][]): Problem => ({
+/** ことばだけの着眼点でできた、ためしの問題（単元は、その単元の辞書を使うため） */
+const trial = (pairs: [string, string][], unit = "数学Ａ 場合の数と確率"): Problem => ({
   id: "trial",
   title: "",
-  unit: "",
+  unit,
   segments: pairs.map(([text], i) => ({ text, fragmentId: `f${i + 1}` })),
   fragments: pairs.map(([, term], i) => ({ id: `f${i + 1}`, priority: i + 1, term })),
   associations: [],
@@ -168,7 +169,7 @@ describe("近さは、問題文の例から数える", () => {
     expect(likelySize({ base: logit(0.1), size: "large" })).toBe("large");
   });
 
-  it("大きさは、ことばからの一般的な大きさ（「委員長」があっても、「選ぶ」の順列は大きくならない）。提案もない", () => {
+  it("大きさは、ことばからの一般的な大きさ（「委員長」があっても、「選ぶ」の順列は大きくならない）。決まりがなければ消せる理由もない", () => {
     const alone = expandProblem(trial([["選ぶ", "t-choose"]]), lex);
     const raw = trial([["選ぶ", "t-choose"], ["委員長", "t-role"]]);
     const p = expandProblem(raw, lex);
@@ -179,7 +180,7 @@ describe("近さは、問題文の例から数える", () => {
     expect(perm.likely).toEqual(find(alone, lexId("f1", "choose.perm")).likely);
     for (const r of planProblem(raw, lex)[0].results) {
       if (r.outcome.kind === "shown" && ["choose.comb", "choose.perm"].includes(r.entry.id)) {
-        expect(r.outcome.suggested, r.entry.id).toEqual([]);
+        expect(r.outcome.ruled, r.entry.id).toEqual([]);
       }
     }
   });
@@ -189,26 +190,33 @@ describe("近さは、問題文の例から数える", () => {
     expect(likelySize(find(expandProblem(raw, lex), lexId("f1", "choose.perm")).likely)).toBe("large");
   });
 
-  it("「並べる」があると、「何通り」からの組合せに、消せる理由を提案する。問題に書いたときだけ使う", () => {
+  it("単元の辞書の決まり（「並べる」があれば組合せは使わない）で、その単元の問題の「何通り」からの組合せに消せる理由が付く", () => {
+    const rule = { id: "r-test", unit: "数学Ａ 場合の数と確率", term: "t-arrange", method: "m-comb", reason: "「並べる」ので順番を区別する。組合せは使わない。" };
+    const ruled: LexiconData = { ...lex, rules: [...lex.rules, rule] };
+    expect(validateLexicon(ruled)).toEqual([]);
     const raw = trial([["並べる", "t-arrange"], ["何通り", "t-ways"]]);
-    const result = planProblem(raw, lex)
+    const result = planProblem(raw, ruled)
       .find((f) => f.fragmentId === "f2")!
       .results.find((r) => r.entry.id === "ways.comb")!;
     if (result.outcome.kind !== "shown") throw new Error("組合せが出ない");
-    const suggestion = result.outcome.suggested.find((x) => x.fragmentId === "f1")!;
-    // 生徒に見せる理由は、問題文のことばとほかの連想で書く（数えた例の数は書かない）
-    expect(suggestion.reason).toMatch(/^問題文に「並べる」があ/);
-    expect(suggestion.reason).toContain("「組合せ");
-    expect(suggestion.reason).not.toMatch(/\d+問/);
-    // 数えた例は、作る人に見せる根拠に書く
-    expect(suggestion.evidence).toMatch(/「何通り」と「並べる」がある\d+問/);
-    expect(result.outcome.rejectedBy).toEqual([]);
-    expect(find(expandProblem(raw, lex), lexId("f2", "ways.comb")).rejectedBy).toBeUndefined();
-    // 作る人が確かめて書くと、消せる理由として使う（きっかけは、作る人が書いた着眼点にあたる）
-    const set = { ...raw, lexSettings: [{ entry: "ways.comb", rejectedBy: [{ fragmentId: "w:t-arrange", reason: "並べるので順列" }] }] };
-    const out = expandProblem(set, lex);
-    expect(find(out, lexId("f2", "ways.comb")).rejectedBy).toEqual([{ fragmentId: "f1", reason: "並べるので順列" }]);
+    expect(result.outcome.ruled).toEqual([{ fragmentId: "f1", reason: rule.reason }]);
+    const out = expandProblem(raw, ruled);
+    expect(find(out, lexId("f2", "ways.comb")).rejectedBy).toEqual([{ fragmentId: "f1", reason: rule.reason }]);
     expect(verdictOf(out, lexId("f2", "ways.comb")).kind).toBe("delete");
+    // ほかの単元の問題には付かない
+    const other = expandProblem(trial([["並べる", "t-arrange"], ["何通り", "t-ways"]], "数学Ⅰ 集合と命題"), ruled);
+    expect(other.associations.find((a) => a.id === lexId("f2", "ways.comb"))?.rejectedBy).toBeUndefined();
+    // 作る人がその問題で残す理由を書くと、決まりは付かない
+    const kept = expandProblem({ ...raw, lexSettings: [{ entry: "ways.comb", keepReason: "この問題では組合せで数える。" }] }, ruled);
+    expect(find(kept, lexId("f2", "ways.comb")).rejectedBy).toBeUndefined();
+    // 作る人がその問題で書いた消せる理由も使える（きっかけは、作る人が書いた着眼点にあたる）
+    const set = { ...raw, lexSettings: [{ entry: "ways.comb", rejectedBy: [{ fragmentId: "w:t-arrange", reason: "並べるので順列" }] }] };
+    expect(find(expandProblem(set, lex), lexId("f2", "ways.comb")).rejectedBy).toEqual([{ fragmentId: "f1", reason: "並べるので順列" }]);
+  });
+
+  it("決まりは、その単元の問題文の例と合わないと検査で止まる（きっかけのことばがあって、その解き方を使う例がある）", () => {
+    const bad = { id: "r-bad", unit: "数学Ⅰ 2次関数", term: "t-quadfn", method: "m-complete-square", reason: "使わない" };
+    expect(validateLexicon({ ...lex, rules: [...lex.rules, bad] }).join("")).toContain("この解き方を使う問題文の例があります");
   });
 
   it("作る人は、辞書の連想に残す理由を書ける。消せる理由と両方は書けない", () => {
@@ -235,32 +243,24 @@ describe("近さは、問題文の例から数える", () => {
     }
   });
 
-  it("辞書だけでは、消せる理由を付けない（内蔵の問題も、設定を外すと、消せる理由のある辞書の連想がなくなる）", () => {
-    for (const p of problems) {
-      const bare = { ...p, lexSettings: undefined };
-      for (const a of expandProblem(bare, lex).associations) {
-        if (isLexId(a.id)) expect(a.rejectedBy, `${p.id} ${a.id}`).toBeUndefined();
-      }
+  it.each(problems)("$id の辞書の連想の消せる理由は、単元の辞書の決まりか、作る人が書いたもので、使う解き方には付かない", (p) => {
+    const rules = new Set(lex.rules.map((r) => r.reason));
+    const own = new Set((p.lexSettings ?? []).flatMap((s) => (s.rejectedBy ?? []).map((r) => r.reason)));
+    for (const a of expandProblem(p, lex).associations.filter((x) => isLexId(x.id))) {
+      if (a.used) expect(a.rejectedBy, a.id).toBeUndefined();
+      for (const r of a.rejectedBy ?? []) expect(rules.has(r.reason) || own.has(r.reason), `${a.id} ${r.reason}`).toBe(true);
     }
   });
 
-  it("2次関数の最小値の問題では、「微分」は小さく出て、問題に書いたとおり「2次関数」があるので消せる", () => {
+  it("2次関数の単元の辞書に微分はなく、決まりで「定義域」があれば「最大値・最小値がないこともある」を消せる", () => {
     const p = expandProblem(byId("quadratic-min"), lex);
-    const diff = find(p, lexId("f4", "maxmin.derivative"));
-    expect(likelySize(diff.likely)).toBe("small");
-    const reason = diff.rejectedBy?.find((r) => r.fragmentId === "f1")?.reason ?? "";
-    expect(reason).toMatch(/^問題文に「2次関数」があるので、「平方完成」で考えられる。/);
-    // 閉じた区間（定義域）があるので、「最大値・最小値がないこともある」も消せる
-    expect(find(p, lexId("f4", "maxmin.no-extreme")).rejectedBy?.some((r) => r.fragmentId === "f3")).toBe(true);
+    expect(p.associations.some((a) => a.title.startsWith("微分"))).toBe(false);
+    const rule = lex.rules.find((r) => r.id === "r-domain-noextreme")!;
+    expect(find(p, lexId("f4", "maxmin.no-extreme")).rejectedBy).toContainEqual({ fragmentId: "f3", reason: rule.reason });
   });
 
-  it.each(problems)("$id の辞書の連想の消せる理由は、問題文のことばで書いてある（数えた例の数は書かない）", (p) => {
-    for (const s of p.lexSettings ?? []) {
-      for (const r of s.rejectedBy ?? []) {
-        expect(r.reason, `${s.entry}`).not.toMatch(/\d+問/);
-        expect(r.reason, `${s.entry}`).toMatch(/^問題文に「/);
-      }
-    }
+  it("決まりの理由は、問題文のことばと連想で書く（数えた例の数は書かない）", () => {
+    for (const r of lex.rules) expect(r.reason, r.id).not.toMatch(/\d+問/);
   });
 });
 
@@ -308,16 +308,18 @@ describe("辞書から、問題の連想を足す", () => {
     }
   });
 
-  it("「2次関数」ということば自体をきっかけに、微分や相加平均・相乗平均を消せる（式ではなく、ことばにひも付ける）", () => {
+  it("2次関数の問題には、ほかの単元の辞書の解き方（微分・相加平均・相乗平均）は出ない", () => {
     for (const id of ["quadratic-min", "quadratic-range-minmax", "quadratic-axis-max", "quadratic-moving-domain"]) {
       const p = expandProblem(byId(id), lex);
       const word = p.fragments.find((f) => p.segments.some((s) => s.fragmentId === f.id && s.text === "2次関数"));
       expect(word?.term, id).toBe("t-quadfn");
       for (const title of ["微分（増減を調べる）", "相加平均・相乗平均"]) {
-        const a = p.associations.find((x) => x.title === title)!;
-        expect(a.rejectedBy?.some((r) => r.fragmentId === word!.id), `${id} ${title}`).toBe(true);
+        expect(p.associations.some((x) => x.title === title), `${id} ${title}`).toBe(false);
       }
     }
+    // ほかの単元の辞書も使う問題には出る
+    const both = expandProblem({ ...byId("quadratic-min"), extraUnits: ["数学Ⅱ 微分法"] }, lex);
+    expect(both.associations.some((x) => x.title === "微分（増減を調べる）")).toBe(true);
   });
 
   it("言い方の［ことば］は、押した問題文のことばに置きかわる（数式の {} はそのまま）", () => {
@@ -331,7 +333,7 @@ describe("辞書から、問題の連想を足す", () => {
   it("辞書の連想は、すべて出す（手で書いた連想と同じものだけ出さない）", () => {
     const plan = planProblem(byId("quadratic-min"), lex);
     const f4 = plan.find((f) => f.fragmentId === "f4")!;
-    expect(f4.results).toHaveLength(entriesOf("t-maxmin", lex).length);
+    expect(f4.results).toHaveLength(entriesOf("t-maxmin", unitLexicon(lex, ["数学Ⅰ 2次関数"])).length);
     const p = expandProblem(byId("quadratic-min"), lex);
     for (const r of f4.results) {
       const shown = p.associations.some((a) => a.id === lexId("f4", r.entry.id));
@@ -364,7 +366,8 @@ describe("辞書から、問題の連想を足す", () => {
 
   it("どのことばも、ことばだけで問題を作れる（連想が1つ以上出て、データとして正しい）", () => {
     for (const t of lex.terms) {
-      const p = expandProblem(trial([[t.label, t.id]]), lex);
+      const unit = lex.entries.find((e) => e.term === t.id)?.units[0] ?? t.unit;
+      const p = expandProblem(trial([[t.label, t.id]], unit), lex);
       expect(p.associations.length, t.id).toBeGreaterThan(0);
       expect(validateProblem(p), t.id).toEqual([]);
     }
